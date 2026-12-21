@@ -364,9 +364,10 @@ function startGame(){
   const keep = d.multi && net.role === 'host' && net.mq && state ? { room: net.room, devices: state.devices } : null;
   if (!keep) netStop();
   state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, multi: !!d.multi, turn: null, flash: null };
+  if (d.multi && !keep){ state.phase = 'lobby'; hostStart(newCode()); render(); return; }
   newTurn();
   if (keep){ state.room = keep.room; state.devices = keep.devices; save(); render(); }
-  else if (state.multi){ hostStart(newCode()); inviteModal(); }
+
 }
 
 /* ---------- tura ---------- */
@@ -671,6 +672,7 @@ function render(){
   if (net.role === 'client' && (!state || !net.me)) renderJoin();
   else if (!state || state.phase === 'setup') renderSetup();
   else if (state.phase === 'win') renderWin();
+  else if (state.phase === 'lobby') renderLobby();
   else renderGame();
   if (keep){ const el = document.getElementById(keep.id); if (el){ el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   if (net.role === 'host') broadcast();
@@ -748,6 +750,7 @@ document.addEventListener('click', e => {
     case 'accept': act('accept', { v: b.dataset.v }); break;
     case 'multi': d.multi = b.dataset.v === '1'; renderSetup(); break;
     case 'invite': inviteModal(); break;
+    case 'begin': if (state && state.phase === 'lobby' && net.role !== 'client'){ state.phase = 'game'; closeModal(); newTurn(); } break;
     case 'copylink': navigator.clipboard.writeText(roomLink()).then(() => toast('Skopiowano link'), () => {}); break;
     case 'claim': if (net.mq) net.mq.pub(topicHost(net.room), { type: 'claim', pid: b.dataset.pid, from: net.cid }); break;
     case 'leave': leaveRoom(); break;
@@ -806,6 +809,7 @@ $('#logo').addEventListener('click', () => {
 });
 
 function resumeState(){
+  if (state.phase === 'lobby'){ hostStart(state.room || newCode()); render(); return; }
   if (state.multi && state.room && state.phase === 'game') hostStart(state.room);
   if (state.phase === 'win'){ render(); return; }
   const t = state.turn;
@@ -1019,6 +1023,7 @@ function snapshot(){
   const s = JSON.parse(JSON.stringify(state));
   delete s.devices; delete s.used;
   s.deckLeft = deckLeft();
+  s.online = net.conns.filter(c => c.open && c.pid).map(c => c.pid);
   const t = s.turn;
   if (t && t.song){
     const so = t.song;
@@ -1054,11 +1059,34 @@ function roomBadge(){
   const st = { ok: '', connecting: ' · łączenie…', offline: ' · brak sieci', error: ' · błąd' }[net.status] || '';
   return `<button class="btn sm room ${net.status === 'ok' ? 'on' : ''}" data-a="invite" title="Zaproś graczy"><b>${esc(net.room)}</b>${n != null ? ` · 📱 ${n}` : ''}${st}</button>`;
 }
+function qrSvg(link){ try { const q = window.qrcode(0, 'M'); q.addData(link); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch { return ''; } }
+function renderLobby(){
+  $('#topr').innerHTML = roomBadge() + `<button class="btn sm ghost" data-a="rules">Zasady</button><button class="btn sm ghost" data-a="${net.role === 'client' ? 'leave' : 'menu'}">${net.role === 'client' ? 'Wyjdź' : 'Wróć'}</button>`;
+  const online = net.role === 'host' ? net.conns.filter(c => c.open && c.pid).map(c => c.pid) : (state.online || []);
+  const list = state.players.map(p => {
+    const on = online.includes(p.id);
+    return `<li class="${on ? 'on' : ''}"><b>${esc(p.name)}</b>${net.role === 'client' && p.id === net.me ? ' <small class="you">(Ty)</small>' : ''}<span>${on ? '📱 dołączył' : net.role === 'host' ? 'czeka – albo zagra na tym ekranie' : 'jeszcze nie dołączył'}</span></li>`;
+  }).join('');
+  if (net.role === 'client'){
+    app.innerHTML = `<section class="panel lobby"><h1>Poczekalnia</h1><p class="muted">Pokój <b class="roomcode">${esc(net.room)}</b></p><ul class="lobbyl">${list}</ul><p class="hint">Czekamy, aż gospodarz rozpocznie grę. Muzyka zagra na jego urządzeniu.</p></section>`;
+    return;
+  }
+  const link = roomLink(), qr = qrSvg(link);
+  const ready = net.status === 'ok';
+  app.innerHTML = `<section class="panel lobby">
+    <h1>Poczekalnia</h1>
+    ${ready ? `<p>Na telefonie zeskanuj kod QR albo otwórz grę i wpisz kod w polu „Dołącz do gry”.</p>
+    <div class="lobbyg"><div>${qr ? `<div class="qr">${qr}</div>` : ''}</div><div><div class="bigcode">${esc(net.room)}</div><p class="muted" style="word-break:break-all;font-size:13px">${esc(link)}</p>${navigator.clipboard ? '<button class="btn sm" data-a="copylink">Kopiuj link</button>' : ''}</div></div>`
+    : `<p>${net.status === 'offline' ? 'Brak połączenia z serwerem gry – sprawdź internet. Próbuję ponownie…' : 'Tworzę pokój…'}</p><div class="spin" aria-hidden="true"></div>`}
+    <h2>Gracze</h2><ul class="lobbyl">${list}</ul>
+    <div class="actions"><button class="btn g xl" data-a="begin">Zaczynamy!</button></div>
+    <p class="hint">Pierwsza piosenka zagra dopiero po kliknięciu „Zaczynamy!”. Gracz bez telefonu może grać na tym ekranie.</p>
+  </section>`;
+}
 function inviteModal(){
   if (!net.room) return;
   const link = roomLink();
-  let qr = '';
-  try { const q = window.qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch {}
+  const qr = qrSvg(link);
   const pl = state ? state.players.map(p => `<li>${esc(p.name)} ${net.role === 'host' ? (net.conns.some(c => c.open && c.pid === p.id) ? '<span style="color:var(--green)">📱 połączony</span>' : '<span class="muted">– gra na tym ekranie lub jeszcze nie dołączył</span>') : ''}</li>`).join('') : '';
   modal(`<h2>Pokój ${esc(net.room)}</h2>
     <p>Na telefonie zeskanuj kod QR albo otwórz grę i wpisz kod <b class="roomcode">${esc(net.room)}</b> w polu „Dołącz do gry”.</p>
