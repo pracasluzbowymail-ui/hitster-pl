@@ -25,7 +25,7 @@ Wymaga Node.js 16+: `npm start`, potem http://localhost:8080.
 Serwer pośredniczy w zapytaniach do iTunes – przydaje się, gdy sieć blokuje bezpośrednie połączenia.
 
 ## Pliki
-- `songs.js` – baza ok. 1030 utworów (wykonawca | tytuł | rok pierwszego wydania | kategorie) – można dopisywać własne.
+- `songs.js` – baza ok. 1120 utworów (wykonawca | tytuł | rok pierwszego wydania | kategorie) – można dopisywać własne.
 - `vendor/` – generator kodów QR.
 - `app.js` – logika gry, `style.css` – wygląd.
 - Stan gry zapisuje się automatycznie w przeglądarce (przycisk „Wznów grę”).

@@ -1037,4 +1037,93 @@ Sławomir|Megiera|2015|ld
 Exaited|Dziś ci to powiem|2016|ld
 Skolim|Wyglądasz idealnie|2022|ld
 Łobuzy feat. Zenon Martyniuk|Mandacik|2025|ld
+Hanka Ordonówna|Miłość ci wszystko wybaczy|1933|lp
+Mieczysław Fogg|To ostatnia niedziela|1935|lp
+Eugeniusz Bodo|Umówiłem się z nią na dziewiątą|1937|lp
+Sława Przybylska|Pamiętasz, była jesień|1958|lp
+Karin Stanek|Malowana lala|1962|lp
+Filipinki|Wala twist|1964|lp
+Helena Majdaniec|Rudy rydz|1963|lp
+Piotr Szczepanik|Kochać|1966|lp
+Czerwone Gitary|Matura|1966|lp
+Katarzyna Sobczyk|O mnie się nie martw|1964|lp
+Czerwone Gitary|Nikt na świecie nie wie|1967|lp
+Katarzyna Sobczyk|Trzynastego|1967|lp
+Czerwone Gitary|Takie ładne oczy|1966|lp
+Czerwone Gitary|Płoną góry, płoną lasy|1970|lp
+Piotr Szczepanik|Żółte kalendarze|1965|lp
+Irena Santor|Powrócisz tu|1966|lp
+Ewa Demarczyk|Karuzela z madonnami|1962|lp
+Czesław Niemen|Wspomnienie|1967|lr
+Ewa Demarczyk|Grande valse brillante|1964|lp
+Tercet Egzotyczny|Pamelo, żegnaj|1966|lp
+Czerwone Gitary|Historia jednej znajomości|1966|lp
+Breakout|Gdybyś kochał, hej!|1969|lr
+Skaldowie|Medytacje wiejskiego listonosza|1968|lp
+Czerwone Gitary|Dozwolone do lat 18|1968|lp
+Breakout|Kiedy byłem małym chłopcem|1971|lr
+Alibabki|Kwiat jednej nocy|1969|lp
+Marek Grechuta & Anawa|Będziesz moją panią|1969|lp
+Krzysztof Klenczon i Trzy Korony|10 w skali Beauforta|1970|lp
+Stan Borys|Jaskółka uwięziona|1973|lp
+Wojciech Gąssowski|Zielone wzgórza nad Soliną|1967|lp
+Maryla Rodowicz|Futbol, futbol, futbol|1974|lp
+Andrzej Dąbrowski|Do zakochania jeden krok|1972|lp
+Bogusław Mec|Jej portret|1972|lp
+Grażyna Łobaszewska|Czas nas uczy pogody|1980|lp
+Danuta Rinn|Gdzie ci mężczyźni|1974|lp
+Irena Jarocka|Motylem jestem|1976|lp
+Krzysztof Krawczyk|Byle było tak|1976|lp
+Maryla Rodowicz|Sing-Sing|1976|lp
+Alicja Majewska|Jeszcze się tam żagiel bieli|1980|lp
+Halina Frąckowiak & Grupa ABC|Napisz, proszę|1969|lp
+Maryla Rodowicz|Kolorowe jarmarki|1977|lp
+Krystyna Prońko|Małe tęsknoty|1980|lp
+Jacek Kaczmarski|Mury|1978|lp
+Marek Grechuta|Ocalić od zapomnienia|1971|lp
+Zbigniew Wodecki|Pszczółka Maja|1979|lp
+Vox|Bananowy song|1980|lp
+Izabela Trojanowska|Wszystko czego dziś chcę|1980|lp
+Krystyna Prońko|Jesteś lekiem na całe zło|1983|lp
+Perfect|Ale wkoło jest wesoło|1981|lr
+Krzysztof Krawczyk|Ostatni raz zatańczysz ze mną|1986|lp
+Seweryn Krajewski|Uciekaj, moje serce|1982|lp
+Kombi|Za ciosem cios|1985|lp
+Ewa Bem|Żyj kolorowo|1979|lp
+Krystyna Giżowska|Przeżyłam z tobą tyle lat|1987|lp
+Budka Suflera|Za ostatni grosz|1982|lr
+Lady Pank|Mała Lady Punk|1982|lr
+Republika|Mamona|1998|lr
+Republika|Śmierć w bikini|1983|lr
+Oddział Zamknięty|Andzia i ja|1983|lr
+Oddział Zamknięty|Party|1983|lr
+TSA|51|1982|lr
+Lombard|Szklana pogoda|1983|lr
+Bajm|Józek, nie daruję ci tej nocy|1982|lp
+Dżem|Whisky|1982|lr
+Andrzej Rosiewicz|Chłopcy radarowcy|1981|lp
+Wanda i Banda|Nie będę Julią|1983|lp
+Bajm|Piechotą do lata|1978|lp
+Kapitan Nemo|Twoja Lorelei|1984|lp
+Urszula|Malinowy król|1984|lp
+Klaus Mitffoch|Jezu, jak się cieszę|1983|lr
+Edyta Geppert|Jaka róża, taki cierń|1984|lp
+Wanda i Banda|Hi-Fi|1983|lp
+Krzysztof Krawczyk|Za tobą pójdę jak na bal|1986|lp
+Kombi|Nasze randez-vous|1985|lp
+Papa Dance|Pocztówka z wakacji|1985|lp
+Maanam|Lipstick on the Glass|1984|lr
+Tilt|Jeszcze będzie przepięknie|1989|lr
+Papa Dance|Naj story|1986|lp
+Daab|Ogrodu serce|1986|lp
+Zdzisława Sośnicka|Aleja gwiazd|1987|lp
+Maanam|Ta noc do innych jest niepodobna|1981|lr
+Urszula|Dmuchawce, latawce, wiatr|1983|lp
+Lady Pank|Zostawcie Titanica|1988|lr
+Róże Europy|Jedwab|1992|lr
+Lady Pank|Na co komu dziś|1994|lr
+Bajm|Dwa serca, dwa smutki|1985|lp
+Lombard|Taniec pingwina na szkle|1982|lr
+Kult|Do Ani|1986|lr
+Republika|Kombinat|1982|lr
 `;

@@ -26,6 +26,7 @@ const decade = (from, to) => s => s.y >= from && s.y <= to;
 const CATS = [
   { id: 'all', n: 'Wszystkie kategorie' },
   { id: 'pl', n: 'Polskie przeboje', f: s => s.l },
+  { id: 'plold', n: 'Stare polskie (do 1989)', f: s => s.l && s.y <= 1989 },
   { id: 'int', n: 'Zagraniczne przeboje', f: s => !s.l },
   { id: 'dp', n: 'Disco polo', f: s => s.tags.includes('d') },
   { id: 'pop', n: 'Pop', f: s => s.tags.includes('p') },
