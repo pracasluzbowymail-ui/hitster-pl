@@ -164,3 +164,23 @@ input[type=range]{accent-color:var(--green);width:100%;height:32px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .accept{border:1px dashed var(--purple);border-radius:14px;padding:12px 14px;margin:10px 0;background:rgba(168,85,247,.06)}
 .pl .buyany{width:100%;margin-top:10px;min-height:40px;font-size:14px;background:rgba(255,210,63,.1);border-color:var(--gold);color:var(--gold)}
+
+/* ---------- wiele urządzeń ---------- */
+.joinbox{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.joinbox h2{margin:0}
+.joinbox input{width:9ch;text-align:center;font:700 24px/1 Unbounded,system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.btn.room{border-color:rgba(255,255,255,.2)}
+.btn.room.on{border-color:var(--green);color:var(--green)}
+.btn.room b{letter-spacing:.12em}
+.qr{background:#fff;border-radius:16px;padding:10px;width:min(240px,70vw);margin:12px auto}
+.qr svg{display:block;width:100%;height:auto}
+.roomcode{font-family:Unbounded,system-ui,sans-serif;letter-spacing:.15em;color:var(--green)}
+.plist{margin:8px 0;padding-left:20px}
+.joinwait{max-width:560px;margin:40px auto;text-align:center}
+.whoami{display:grid;gap:12px;margin-top:16px}
+.whoami .btn{display:flex;flex-direction:column;align-items:center;gap:4px}
+.whoami .btn small{font:500 13px Inter,system-ui,sans-serif;opacity:.7}
+.you{font-weight:500;opacity:.75}
+.spin{width:44px;height:44px;margin:18px auto;border-radius:50%;border:4px solid rgba(255,255,255,.15);border-top-color:var(--green);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:430px){ #topr [data-a=rules]{display:none} }
