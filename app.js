@@ -89,6 +89,18 @@ function close(g, a){
   return false;
 }
 const matchTitle = (guess, answer) => { const gs = titleForms(guess), as = titleForms(answer); return gs.some(g => as.some(a => close(g, a))); };
+// tryb dokładny (1:1): liczy się każda litera, także polskie znaki; ignorujemy tylko wielkość liter i nadmiarowe spacje
+const strictNorm = v => String(v || '').toLowerCase().replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim();
+function strictTitle(g, a){
+  g = strictNorm(g); if (!g) return false;
+  const core = a.replace(/\s*[([].*?[)\]]/g, ' ').replace(/\s+-\s+.*$/, '');
+  return [a, core].some(x => strictNorm(x) === g);
+}
+function strictArtist(g, a){
+  g = strictNorm(g); if (!g) return false;
+  const parts = [a, ...(a.includes(',') ? [] : a.split(/\s*(?:&|\+|\bfeat\.?|\bx\b|\band\b)\s*/))];
+  return parts.some(x => strictNorm(x) === g);
+}
 const matchArtist = (guess, answer) => { const g = clean(base(guess).replace(/'/g, '').replace(/\./g, '')); return !!g && artistForms(answer).some(a => close(g, a)); };
 
 /* ---------- iTunes Search API (JSONP → własny backend /api/search) ---------- */
@@ -183,7 +195,7 @@ async function resolveSong(s){
 
 /* ---------- stan ---------- */
 let state = null;
-const prefs = Object.assign({ players: [{ n: 'Gracz 1', d: 'o' }, { n: 'Gracz 2', d: 'o' }], target: 10, cats: ['all'], vol: 0.8 }, store.get(PREF) || {});
+const prefs = Object.assign({ players: [{ n: 'Gracz 1', d: 'o' }, { n: 'Gracz 2', d: 'o' }], target: 10, cats: ['all'], vol: 0.8, strict: true }, store.get(PREF) || {});
 let setupDraft = JSON.parse(JSON.stringify(prefs));
 const savePrefs = () => store.set(PREF, prefs);
 function save(){
@@ -247,6 +259,7 @@ const RULES = `
 <li>Poprawna odpowiedź = karta zostaje. Niepoprawna = karta odpada, chyba że ktoś ją <b>przechwyci</b>.</li>
 <li><b>HITSTER!</b> Po zatwierdzeniu, a przed odkryciem, inni gracze mogą wydać 1 żeton i wskazać inne miejsce na osi czasu aktywnego gracza. Jeśli aktywny gracz się pomylił, a przechwytujący trafił – karta trafia do przechwytującego. Żeton przepada zawsze.</li>
 <li>Żetony: +1 za poprawny tytuł i wykonawcę we własnej turze · 1 żeton = pominięcie utworu · 3 żetony = kupienie karty bez zgadywania.</li>
+<li>Tytuł i wykonawcę aplikacja sprawdza dokładnie (1:1) albo tolerancyjnie – do wyboru w ustawieniach. Po odkryciu karty gracze mogą wspólnie <b>uznać</b> odpowiedź, którą aplikacja odrzuciła.</li>
 <li>Karty o tym samym roku można kłaść obok siebie w dowolnej kolejności.</li>
 <li>Wygrywa pierwsza osoba, która zbierze ustaloną liczbę kart (karta startowa się liczy).</li>
 </ul>
@@ -306,6 +319,14 @@ function renderSetup(){
         </div>
         <p class="${tooFew ? '' : 'muted'}" style="${tooFew ? 'color:var(--gold)' : ''}">W puli: <b>${pool.length}</b> utworów${tooFew ? ' – to mało na tę liczbę graczy, dodaj kategorię.' : ''}</p>
       </div>
+      <div class="field">
+        <span class="lab">Sprawdzanie tytułu i wykonawcy</span>
+        <div class="seg" role="group" aria-label="Sprawdzanie tytułu i wykonawcy">
+          <button data-a="strict" data-v="1" class="${d.strict !== false ? 'on' : ''}" aria-pressed="${d.strict !== false}">Dokładne 1:1</button>
+          <button data-a="strict" data-v="0" class="${d.strict === false ? 'on' : ''}" aria-pressed="${d.strict === false}">Tolerancyjne (literówki)</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">Po odkryciu karty gracze zawsze mogą wspólnie uznać odpowiedź, którą aplikacja odrzuciła.</p>
+      </div>
       <button class="btn g xl" data-a="start" ${pool.length < d.players.length + 3 ? 'disabled' : ''}>Zaczynamy</button>
     </section>
   </div>
@@ -313,14 +334,14 @@ function renderSetup(){
 }
 function startGame(){
   const d = setupDraft;
-  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); savePrefs();
+  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); prefs.strict = d.strict !== false; savePrefs();
   const pool = shuffle(poolFor(d.cats));
   const used = [];
   const players = d.players.map((p, i) => {
     const s = pool.pop(); used.push(s.id);
     return { id: 'p' + i, name: p.n.trim() || `Gracz ${i + 1}`, diff: p.d, tokens: 2, cards: [{ id: s.id, a: s.a, t: s.t, y: s.y }] };
   });
-  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, turn: null, flash: null };
+  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, turn: null, flash: null };
   newTurn();
 }
 
@@ -387,24 +408,51 @@ function confirmAnswer(){
 }
 function reveal(){
   const t = state.turn, p = cur(), s = t.song, cards = sorted(p);
-  const r = { placeOk: slotOk(cards, t.slot, s.y), titleOk: false, artistOk: false, yearOk: false, winner: null, bonus: false, chRes: [] };
-  if (!state.silent){ r.titleOk = matchTitle(t.gT, s.t); r.artistOk = matchArtist(t.gA, s.a); }
+  const r = { placeOk: slotOk(cards, t.slot, s.y), titleOk: false, artistOk: false, yearOk: false, titleAcc: false, artistAcc: false, winner: null, bonus: false, chRes: [] };
+  if (!state.silent){
+    r.titleOk = state.strict ? strictTitle(t.gT, s.t) : matchTitle(t.gT, s.t);
+    r.artistOk = state.strict ? strictArtist(t.gA, s.a) : matchArtist(t.gA, s.a);
+  }
   r.yearOk = parseInt(t.gY, 10) === s.y;
+  t.ch.forEach(c => r.chRes.push({ pid: c.pid, ok: slotOk(cards, c.slot, s.y) }));
+  t.res = r; t.step = 'reveal'; t.chActive = null;
+  settle();
+  save(); render(); flyCard();
+}
+// przyznaje kartę i żeton na podstawie wyniku (z uwzględnieniem uznania przez graczy)
+function settle(){
+  const t = state.turn, p = cur(), s = t.song, r = t.res;
+  const tOk = r.titleOk || r.titleAcc, aOk = r.artistOk || r.artistAcc;
   const need = p.diff === 'o' ? r.placeOk
-    : p.diff === 'p' ? r.placeOk && (state.silent || (r.titleOk && r.artistOk))
-    : r.placeOk && (state.silent || (r.titleOk && r.artistOk)) && r.yearOk;
-  r.ok = need;
-  if (!state.silent && r.titleOk && r.artistOk){ p.tokens++; r.bonus = true; }
+    : p.diff === 'p' ? r.placeOk && (state.silent || (tOk && aOk))
+    : r.placeOk && (state.silent || (tOk && aOk)) && r.yearOk;
+  r.ok = need; r.bonus = false; r.winner = null;
+  if (!state.silent && tOk && aOk){ p.tokens++; r.bonus = true; }
   const card = { id: s.id, a: s.a, t: s.t, y: s.y };
   if (need){ p.cards.push(card); r.winner = p.id; }
-  t.ch.forEach(c => r.chRes.push({ pid: c.pid, ok: slotOk(cards, c.slot, s.y) }));
-  if (!need){
+  else {
     const w = r.chRes.find(c => c.ok);
     if (w){ pById(w.pid).cards.push(card); r.winner = w.pid; }
   }
-  t.res = r; t.step = 'reveal'; t.chActive = null;
   state.flash = r.winner ? { pid: r.winner, id: s.id } : null;
-  save(); render(); flyCard();
+}
+function unsettle(){
+  const t = state.turn, r = t.res, s = t.song;
+  if (r.bonus) cur().tokens = Math.max(0, cur().tokens - 1);
+  if (r.winner){ const w = pById(r.winner); w.cards = w.cards.filter(c => c.id !== s.id); }
+}
+function acceptAnswer(field){
+  const t = state.turn;
+  if (!t || t.step !== 'reveal' || !t.res || t.res.bought || !['titleAcc', 'artistAcc'].includes(field)) return;
+  const before = t.res.winner;
+  unsettle();
+  t.res[field] = !t.res[field];
+  settle();
+  const w = t.res.winner && pById(t.res.winner);
+  toast(t.res[field] ? `Gracze uznają ${field === 'titleAcc' ? 'tytuł' : 'wykonawcę'}` : 'Cofnięto uznanie');
+  save(); render();
+  if (t.res.winner && t.res.winner !== before) flyCard();
+  if (w && t.res.winner !== before) toast(`${w.name} zdobywa kartę!`);
 }
 function skipSong(){
   const p = cur();
@@ -524,7 +572,8 @@ function renderGame(){
       if (r.bought) list.push(`${esc(p.name)} kupuje kartę za 3 żetony.`);
       else {
         list.push(`Miejsce na osi czasu: ${r.placeOk ? '<b style="color:var(--green)">dobrze</b>' : '<b style="color:var(--red)">źle</b>'}`);
-        if (!state.silent && (p.diff !== 'o' || t.gT || t.gA)) list.push(`Tytuł: ${r.titleOk ? 'dobrze' : 'źle'}${t.gT ? ` („${esc(t.gT)}”)` : ''} · Wykonawca: ${r.artistOk ? 'dobrze' : 'źle'}${t.gA ? ` („${esc(t.gA)}”)` : ''}`);
+        const mark = (ok, acc) => ok ? 'dobrze' : acc ? '<b style="color:var(--green)">uznane przez graczy</b>' : 'źle';
+        if (!state.silent && (p.diff !== 'o' || t.gT || t.gA)) list.push(`Tytuł: ${mark(r.titleOk, r.titleAcc)}${t.gT ? ` („${esc(t.gT)}”)` : ' (brak)'} · Wykonawca: ${mark(r.artistOk, r.artistAcc)}${t.gA ? ` („${esc(t.gA)}”)` : ' (brak)'}`);
         if (p.diff === 'e') list.push(`Rok: ${r.yearOk ? 'dobrze' : 'źle'}${t.gY ? ` (podano ${esc(t.gY)})` : ''}`);
         if (r.bonus) list.push(`<b style="color:var(--gold)">+1 żeton</b> za tytuł i wykonawcę!`);
         r.chRes.forEach(c => list.push(`HITSTER ${esc(pById(c.pid).name)}: ${c.ok ? 'trafione miejsce' : 'pudło'} (żeton zużyty)`));
@@ -532,6 +581,10 @@ function renderGame(){
       const last = state.players.find(x => x.cards.length >= state.target);
       side = `<h2>${win ? `${esc(win.name)} zdobywa kartę!` : 'Karta odpada'}</h2>
         <div class="result ${win ? 'ok' : 'bad'}"><b>${esc(s.t)}</b> – ${esc(s.a)} (${s.y})<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>
+        ${!r.bought && !state.silent && ((t.gT && !r.titleOk) || (t.gA && !r.artistOk)) ? `<div class="accept"><p class="hint" style="margin:0 0 8px">Odpowiedź była prawie dobra? Gracze mogą ją uznać – karta i żeton zostaną przyznane od nowa.</p><div class="row">
+          ${t.gT && !r.titleOk ? `<button class="btn sm ${r.titleAcc ? '' : 'p'}" data-a="accept" data-v="titleAcc">${r.titleAcc ? 'Cofnij uznanie tytułu' : 'Uznajemy tytuł'}</button>` : ''}
+          ${t.gA && !r.artistOk ? `<button class="btn sm ${r.artistAcc ? '' : 'p'}" data-a="accept" data-v="artistAcc">${r.artistAcc ? 'Cofnij uznanie wykonawcy' : 'Uznajemy wykonawcę'}</button>` : ''}
+        </div></div>` : ''}
         <div class="actions"><button class="btn g xl" data-a="next">${last ? 'Ogłoś zwycięzcę' : 'Następna tura'}</button></div>`;
     }
     const ghosts = [];
@@ -639,6 +692,8 @@ document.addEventListener('click', e => {
     case 'delp': d.players.splice(+b.dataset.i, 1); renderSetup(); break;
     case 'addp': if (d.players.length < 10){ d.players.push({ n: `Gracz ${d.players.length + 1}`, d: 'o' }); renderSetup(); $(`#pn${d.players.length - 1}`)?.select(); } break;
     case 'target': d.target = +b.dataset.v; renderSetup(); break;
+    case 'strict': d.strict = b.dataset.v === '1'; renderSetup(); break;
+    case 'accept': acceptAnswer(b.dataset.v); break;
     case 'cat': {
       const v = b.dataset.v;
       if (v === 'all') d.cats = ['all'];
@@ -667,7 +722,7 @@ document.addEventListener('click', e => {
     case 'silent': state.silent = true; toast('Tryb bez dźwięku: tytuł i wykonawca są widoczne, zgadujecie rok'); loadSong(); break;
     case 'endnow': { const best = state.players.slice().sort((x, y) => y.cards.length - x.cards.length)[0]; state.phase = 'win'; state.winner = best.id; save(); render(); confetti(); break; }
     case 'peek': { const det = $('#d-' + b.dataset.pid); if (det){ det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else $('#tl-main')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
-    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats }; startGame(); break; }
+    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats, strict: state.strict !== false }; startGame(); break; }
     case 'newsetup': store.del(KEY); state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render(); break;
   }
 });
