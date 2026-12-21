@@ -163,3 +163,4 @@ input[type=range]{accent-color:var(--green);width:100%;height:32px}
 @media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr)}.mystery{max-width:280px;width:100%;margin:0 auto}.card{width:92px;min-height:112px;padding:8px}.card .y{font-size:19px}.card .t{font-size:12px}.slot{min-height:112px;width:28px;margin:6px 3px}.prow{grid-template-columns:28px minmax(0,1fr) 44px;grid-template-areas:'n i d' '. s s'}.prow .seg{display:flex}.prow .seg button{flex:1}.btn.xl{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .accept{border:1px dashed var(--purple);border-radius:14px;padding:12px 14px;margin:10px 0;background:rgba(168,85,247,.06)}
+.pl .buyany{width:100%;margin-top:10px;min-height:40px;font-size:14px;background:rgba(255,210,63,.1);border-color:var(--gold);color:var(--gold)}

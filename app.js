@@ -259,6 +259,7 @@ const RULES = `
 <li>Poprawna odpowiedź = karta zostaje. Niepoprawna = karta odpada, chyba że ktoś ją <b>przechwyci</b>.</li>
 <li><b>HITSTER!</b> Po zatwierdzeniu, a przed odkryciem, inni gracze mogą wydać 1 żeton i wskazać inne miejsce na osi czasu aktywnego gracza. Jeśli aktywny gracz się pomylił, a przechwytujący trafił – karta trafia do przechwytującego. Żeton przepada zawsze.</li>
 <li>Żetony: +1 za poprawny tytuł i wykonawcę we własnej turze · 1 żeton = pominięcie utworu · 3 żetony = kupienie karty bez zgadywania.</li>
+<li><b>Kupno karty</b> (przycisk przy graczu w tabeli wyników): każdy gracz, w dowolnym momencie, także poza swoją turą. Dostaje nową kartę z talii, od razu położoną we właściwym miejscu, i nie traci tury.</li>
 <li>Tytuł i wykonawcę aplikacja sprawdza dokładnie (1:1) albo tolerancyjnie – do wyboru w ustawieniach. Po odkryciu karty gracze mogą wspólnie <b>uznać</b> odpowiedź, którą aplikacja odrzuciła.</li>
 <li>Karty o tym samym roku można kłaść obok siebie w dowolnej kolejności.</li>
 <li>Wygrywa pierwsza osoba, która zbierze ustaloną liczbę kart (karta startowa się liczy).</li>
@@ -460,15 +461,32 @@ function skipSong(){
   p.tokens--; toast(`${p.name} pomija utwór (−1 żeton)`);
   loadSong();
 }
-function buyCard(){
-  const t = state.turn, p = cur();
-  if (p.tokens < 3 || !t.song) return;
+// Kupno karty: każdy gracz, w dowolnym momencie, bez utraty tury.
+// Kupiona karta to nowa karta z talii, odkryta i od razu położona we właściwym miejscu osi czasu.
+function canBuy(p){
+  const t = state.turn;
+  if (!t || p.tokens < 3 || state.phase !== 'game') return false;
+  // oś aktywnego gracza nie może się zmieniać, gdy inni wskazują na niej miejsca (HITSTER)
+  if (p.id === cur().id && t.step === 'challenge') return false;
+  return true;
+}
+function buyAny(pid){
+  const p = pById(pid);
+  if (!p || !canBuy(p)) return;
+  const pool = poolFor(state.cats).filter(s => !state.used.includes(s.id));
+  if (!pool.length){ toast('W talii nie ma już kart do kupienia'); return; }
+  const s = pool[Math.floor(Math.random() * pool.length)];
+  state.used.push(s.id);
   p.tokens -= 3;
-  p.cards.push({ id: t.song.id, a: t.song.a, t: t.song.t, y: t.song.y });
-  t.res = { bought: true, ok: true, winner: p.id, chRes: [] };
-  t.step = 'reveal';
-  state.flash = { pid: p.id, id: t.song.id };
-  save(); render(); flyCard();
+  p.cards.push({ id: s.id, a: s.a, t: s.t, y: s.y });
+  const t = state.turn;
+  if (p.id === cur().id && t.step === 'listen' && t.slot != null){ t.slot = null; }
+  state.flash = { pid: p.id, id: s.id };
+  modal(`<h2>${esc(p.name)} kupuje kartę</h2>
+    <div class="card new" style="width:180px;min-height:170px;margin:16px 0"><span class="y">${s.y}</span><span class="t">${esc(s.t)}</span><span class="a">${esc(s.a)}</span></div>
+    <p class="muted">−3 żetony. Karta leży już we właściwym miejscu osi czasu.${p.id === cur().id && t.step === 'listen' ? ' Wybierz ponownie miejsce dla odtwarzanego utworu.' : ' Tura toczy się dalej.'}${p.cards.length >= state.target ? ` <b style="color:var(--green)">${esc(p.name)} ma już ${p.cards.length} kart – wygrywa po zakończeniu tej tury!</b>` : ''}</p>
+    <div class="actions"><button class="btn g" data-a="close">Gramy dalej</button></div>`);
+  save(); render();
 }
 function nextTurn(){
   const w = state.players.find(p => p.cards.length >= state.target);
@@ -497,11 +515,12 @@ function timeline(p, o = {}){
 function scoreboard(){
   return `<aside class="score" aria-label="Punktacja">
     ${state.players.map((p, i) => `
-    <button class="pl ${i === state.cur && state.phase === 'game' ? 'act' : ''}" data-a="peek" data-pid="${p.id}">
+    <div class="pl ${i === state.cur && state.phase === 'game' ? 'act' : ''}" data-a="peek" data-pid="${p.id}" role="button" tabindex="0" aria-label="Pokaż oś czasu: ${esc(p.name)}">
       <div class="nm"><span>${esc(p.name)}</span><em>${DIFFS[p.diff]}</em></div>
       <div class="bar"><i style="width:${Math.min(100, p.cards.length / state.target * 100)}%"></i></div>
       <div class="st"><span>${p.cards.length} / ${state.target} kart</span>${coins(p.tokens)}</div>
-    </button>`).join('')}
+      ${state.phase === 'game' && p.tokens >= 3 ? `<button class="btn sm buyany" data-a="buyany" data-pid="${p.id}" ${canBuy(p) ? '' : 'disabled title="Aktywny gracz może kupić kartę przed zatwierdzeniem lub po odkryciu"'}>Kup kartę · 3 żetony</button>` : ''}
+    </div>`).join('')}
     <div class="muted" style="font-size:14px">Runda ${state.round} · ${poolFor(state.cats).filter(s => !state.used.includes(s.id)).length} utworów w talii${state.silent ? ' · tryb bez dźwięku' : ''}</div>
   </aside>`;
 }
@@ -550,7 +569,6 @@ function renderGame(){
         <div class="actions">
           <button class="btn g xl" data-a="confirm" ${t.slot == null ? 'disabled' : ''}>Zatwierdź</button>
           <button class="btn" data-a="skip" ${p.tokens < 1 ? 'disabled' : ''}>Pomiń utwór · 1 żeton</button>
-          <button class="btn" data-a="buy" ${p.tokens < 3 ? 'disabled' : ''}>Kup kartę · 3 żetony</button>
         </div>`;
     }
     if (t.step === 'challenge'){
@@ -713,7 +731,7 @@ document.addEventListener('click', e => {
     case 'replay': audio.currentTime = 0; playAudio(); break;
     case 'confirm': confirmAnswer(); break;
     case 'skip': skipSong(); break;
-    case 'buy': buyCard(); break;
+    case 'buyany': buyAny(b.dataset.pid); break;
     case 'hit': { const o = pById(b.dataset.pid); if (o && o.tokens > 0){ state.turn.chActive = o.id; render(); } break; }
     case 'chcancel': state.turn.chActive = null; render(); break;
     case 'reveal': reveal(); break;
@@ -734,6 +752,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.pl[data-a=peek]')){ e.preventDefault(); e.target.click(); }
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.g && state?.turn?.step === 'listen' && state.turn.slot != null) confirmAnswer();
 });
 $('#logo').addEventListener('click', () => {
