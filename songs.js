@@ -21,7 +21,7 @@ The Doors|Light My Fire|1967|r
 The Jimi Hendrix Experience|Purple Haze|1967|r
 Aretha Franklin|Respect|1967|p
 Marvin Gaye|I Heard It Through the Grapevine|1968|p
-Nancy Sinatra|These Boots Are Made for Walkin'|1966|p
+Nancy Sinatra|These Boots Are Made for Walkin'|1965|p
 The Monkees|I'm a Believer|1966|p
 Procol Harum|A Whiter Shade of Pale|1967|r
 Louis Armstrong|What a Wonderful World|1967|p
@@ -210,7 +210,7 @@ Christina Aguilera|Genie in a Bottle|1999|p
 Céline Dion|My Heart Will Go On|1997|pf
 Mariah Carey|Hero|1993|p
 Mariah Carey|All I Want for Christmas Is You|1994|p
-TLC|Waterfalls|1995|p
+TLC|Waterfalls|1994|p
 TLC|No Scrubs|1999|ph
 Coolio|Gangsta's Paradise (feat. L.V.)|1995|hf
 2Pac|California Love (feat. Dr. Dre & Roger Troutman)|1995|h
@@ -372,7 +372,7 @@ Taylor Swift|Blank Space|2014|p
 Taylor Swift|Cruel Summer|2019|p
 Taylor Swift|Anti-Hero|2022|p
 Sia|Chandelier|2014|p
-Sia|Cheap Thrills|2016|p
+Sia|Cheap Thrills|2015|p
 Major Lazer & DJ Snake|Lean On (feat. MØ)|2015|p
 Luis Fonsi & Daddy Yankee|Despacito|2017|p
 Justin Bieber|Baby (feat. Ludacris)|2010|p
@@ -397,7 +397,7 @@ Post Malone & Swae Lee|Sunflower (Spider-Man: Into the Spider-Verse)|2018|hf
 Post Malone|Circles|2019|p
 Travis Scott|SICKO MODE|2018|h
 Wiz Khalifa|See You Again (feat. Charlie Puth)|2015|hf
-Nicki Minaj|Super Bass|2011|h
+Nicki Minaj|Super Bass|2010|h
 Nicki Minaj|Starships|2012|p
 Cardi B|Bodak Yellow|2017|h
 Childish Gambino|This Is America|2018|h
@@ -455,10 +455,10 @@ Lady Pank|Zawsze tam gdzie ty|1990|lr
 Wilki|Baśka|2002|lr
 Hey|Teksański|1993|lr
 Edyta Górniak|To nie ja!|1994|lp
-Varius Manx|Orła cień|1994|lp
+Varius Manx|Orła cień|1996|lp
 Budka Suflera|Takie tango|1997|lr
 Kayah & Goran Bregović|Prawy do lewego|1999|lp
-Krzysztof Krawczyk & Goran Bregović|Mój przyjacielu|1999|lp
+Krzysztof Krawczyk & Goran Bregović|Mój przyjacielu|2001|lp
 Myslovitz|Długość dźwięku samotności|1999|lr
 Paktofonika|Jestem Bogiem|2000|lh
 Brathanki|Czerwone korale|2000|lp
@@ -469,11 +469,11 @@ Enej|Skrzydlate ręce|2012|lp
 Margaret|Thank You Very Much|2013|lp
 Sarsa|Naucz mnie|2015|lp
 Michał Szpak|Color of Your Life|2016|lp
-Taco Hemingway|Następna stacja|2016|lh
+Taco Hemingway|Następna stacja|2015|lh
 Dawid Podsiadło|Małomiasteczkowy|2018|lp
 Mata|Patointeligencja|2019|lh
-Quebonafide|BUBBLETEA (feat. Daria Zawiałow)|2019|lh
-Kwiat Jabłoni|Dziś późno pójdę spać|2019|lp
+Quebonafide|BUBBLETEA (feat. Daria Zawiałow)|2020|lh
+Kwiat Jabłoni|Dziś późno pójdę spać|2018|lp
 sanah|Szampan|2020|lp
 Young Leosia|Szklanki|2021|lh
 Blanka|Solo|2023|lp
@@ -516,7 +516,7 @@ Bee Gees|To Love Somebody|1967|p
 Engelbert Humperdinck|Release Me|1967|p
 Tom Jones|Delilah|1968|p
 Dean Martin|Everybody Loves Somebody|1964|p
-Henry Mancini|The Pink Panther Theme|1963|f
+Henry Mancini|The Pink Panther Theme|1964|f
 Ennio Morricone|The Ecstasy of Gold|1966|f
 Stevie Wonder|Signed, Sealed, Delivered I'm Yours|1970|p
 Led Zeppelin|Immigrant Song|1970|r
@@ -577,7 +577,7 @@ Middle of the Road|Chirpy Chirpy Cheep Cheep|1971|p
 Bruce Springsteen|Born to Run|1975|r
 Bill Conti|Gonna Fly Now|1976|f
 John Travolta & Olivia Newton-John|Summer Nights|1978|pf
-Lipps Inc.|Funkytown|1980|p
+Lipps Inc.|Funkytown|1979|p
 Kool & The Gang|Celebration|1980|p
 Diana Ross|Upside Down|1980|p
 Michael Jackson|Billie Jean|1982|p
@@ -630,7 +630,7 @@ The Bangles|Walk Like an Egyptian|1986|p
 The Bangles|Eternal Flame|1988|p
 Starship|Nothing's Gonna Stop Us Now|1987|p
 Billy Ocean|Get Outta My Dreams, Get Into My Car|1988|p
-Kylie Minogue|The Loco-Motion|1987|p
+Kylie Minogue|The Loco-Motion|1988|p
 Bananarama|Venus|1986|p
 Erasure|A Little Respect|1988|p
 Alphaville|Big in Japan|1984|p
@@ -698,7 +698,7 @@ Sash!|Ecuador|1997|p
 Robert Miles|Children|1995|p
 Moby|Why Does My Heart Feel So Bad?|1999|p
 Fatboy Slim|Praise You|1998|p
-Fatboy Slim|Right Here, Right Now|1999|p
+Fatboy Slim|Right Here, Right Now|1998|p
 The Prodigy|Breathe|1996|r
 Daft Punk|Around the World|1997|p
 Stardust|Music Sounds Better with You|1998|p
@@ -747,7 +747,7 @@ Avril Lavigne|Sk8er Boi|2002|pr
 P!nk|Get the Party Started|2001|p
 The Black Eyed Peas|Pump It|2005|ph
 The Black Eyed Peas|Boom Boom Pow|2009|ph
-Gwen Stefani|Hollaback Girl|2005|p
+Gwen Stefani|Hollaback Girl|2004|p
 Nelly Furtado|I'm Like a Bird|2000|p
 Norah Jones|Don't Know Why|2002|p
 Coldplay|Fix You|2005|r
@@ -919,32 +919,30 @@ Charli xcx|360|2024|p
 Djo|End of Beginning|2022|pr
 Alex Warren|Ordinary|2025|p
 Lady Gaga|Abracadabra|2025|p
-Czesław Niemen|Pod papugami|1967|lp
-Dwa Plus Jeden|Chodź, pomaluj mój świat|1972|lp
+2 Plus 1|Chodź, pomaluj mój świat|1972|lp
 Marek Grechuta & Anawa|Korowód|1971|lp
-Anna Jantar|Nic nie może przecież wiecznie trwać|1980|lp
+Anna Jantar|Nic nie może wiecznie trwać|1979|lp
 Maanam|Krakowski spleen|1983|lr
 Lady Pank|Kryzysowa narzeczona|1983|lr
 Kult|Arahja|1988|lr
 Kult|Polska|1987|lr
 Wilki|Son of the Blue Sky|1992|lr
-Elektryczne Gitary|Dzieci wybiegły|1992|lr
 Kazik|12 groszy|1997|lr
 Kayah & Goran Bregović|Śpij kochanie, śpij|1999|lp
 Paktofonika|Chwile ulotne|2000|lh
-Myslovitz|Scenariusz dla moich sąsiadów|2002|lr
+Myslovitz|Scenariusz dla moich sąsiadów|1997|lr
 Ich Troje|Keine Grenzen - Żadnych granic|2003|lp
-Blue Café|Love Song|2004|lp
+Blue Café|Love Song|2003|lp
 Brodka|Granda|2010|lp
 Donatan & Cleo|My Słowianie|2013|lh
-Dawid Podsiadło|W dobrą stronę|2013|lp
+Dawid Podsiadło|W dobrą stronę|2015|lp
 Dawid Podsiadło|Trójkąty i kwadraty|2013|lp
 Margaret|Cool Me Down|2016|lp
 Kasia Moś|Flashlight|2017|lp
 Dawid Podsiadło|Nie ma fal|2018|lp
 Męskie Granie Orkiestra 2018|Początek|2018|lp
 Roksana Węgiel|Anyone I Want to Be|2018|lp
-Mata|100 dni do matury|2019|lh
+Mata|100 dni do matury|2020|lh
 Męskie Granie Orkiestra 2019|Sobie i wam|2019|lp
 Tulia|Fire of Love (Pali się)|2019|lp
 Viki Gabor|Superhero|2019|lp
