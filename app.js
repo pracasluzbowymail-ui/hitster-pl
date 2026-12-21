@@ -199,7 +199,11 @@ const JOIN = 'hitsterpl.join.v1', TOKEN_KEY = 'hitsterpl.token.v1';
 // role: 'local' (jedno urządzenie), 'host' (prowadzi grę i gra muzykę), 'client' (telefon gracza)
 const net = { role: 'local', me: null, mq: null, conns: [], room: null, status: '', lobby: null, retryT: null };
 const deviceToken = store.get(TOKEN_KEY) || (() => { const t = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set(TOKEN_KEY, t); return t; })();
-const can = pid => net.role !== 'client' || pid === net.me;
+const onPhone = pid => net.role === 'host' && net.conns.some(c => c.open && c.pid === pid);
+const can = pid => net.role === 'client' ? pid === net.me : !onPhone(pid);
+// w grze na telefonach miejsca i odpowiedzi innych graczy są ukryte aż do odkrycia karty
+const secret = () => !!(state && state.multi && net.role !== 'local');
+const seen = pid => !secret() || state.turn.step === 'reveal' || can(pid);
 const prefs = Object.assign({ players: [{ n: 'Gracz 1', d: 'o' }, { n: 'Gracz 2', d: 'o' }], target: 10, cats: ['all'], vol: 0.8, strict: true }, store.get(PREF) || {});
 let setupDraft = JSON.parse(JSON.stringify(prefs));
 const savePrefs = () => store.set(PREF, prefs);
@@ -265,6 +269,7 @@ const RULES = `
 <li><b>Original</b>: wystarczy dobre miejsce. <b>Pro</b>: miejsce + tytuł + wykonawca. <b>Expert</b>: dodatkowo dokładny rok.</li>
 <li>Poprawna odpowiedź = karta zostaje. Niepoprawna = karta odpada, chyba że ktoś ją <b>przechwyci</b>.</li>
 <li><b>HITSTER!</b> Po zatwierdzeniu, a przed odkryciem, inni gracze mogą wydać 1 żeton i wskazać inne miejsce na osi czasu aktywnego gracza. Jeśli aktywny gracz się pomylił, a przechwytujący trafił – karta trafia do przechwytującego. Żeton przepada zawsze.</li>
+<li>W grze <b>na kilku telefonach</b> nikt nie widzi, gdzie inni położyli kartę ani co wpisali – wszystko widać dopiero po odkryciu. Kilku graczy może wtedy wskazać to samo miejsce; jeśli trafią, kartę dostaje ten, kto wskazał je pierwszy.</li>
 <li>Żetony: +1 za poprawny tytuł i wykonawcę we własnej turze · 1 żeton = pominięcie utworu · 3 żetony = kupienie karty bez zgadywania.</li>
 <li><b>Kupno karty</b> (przycisk przy graczu w tabeli wyników): każdy gracz, w dowolnym momencie, także poza swoją turą. Dostaje nową kartę z talii, od razu położoną we właściwym miejscu, i nie traci tury.</li>
 <li>Tytuł i wykonawcę aplikacja sprawdza dokładnie (1:1) albo tolerancyjnie – do wyboru w ustawieniach. Po odkryciu karty gracze mogą wspólnie <b>uznać</b> odpowiedź, którą aplikacja odrzuciła.</li>
@@ -416,7 +421,7 @@ function choose(i){
   const t = state.turn;
   if (t.step === 'listen'){ t.slot = i; render(); }
   else if (t.step === 'challenge' && t.chActive){
-    if (i === t.slot || t.ch.some(c => c.slot === i)) return;
+    if (!secret() && (i === t.slot || t.ch.some(c => c.slot === i))) return;
     const p = pById(t.chActive);
     if (!p || p.tokens < 1) return;
     p.tokens--;
@@ -552,7 +557,7 @@ function scoreboard(){
 }
 function playerBox(t){
   const s = t.song, rev = t.step === 'reveal';
-  const dragOk = !rev && ((t.step === 'listen' && can(cur().id)) || (t.step === 'challenge' && t.chActive && can(t.chActive)));
+  const dragOk = !rev && ((t.step === 'listen' && can(cur().id)) || (t.step === 'challenge' && ((t.chActive && can(t.chActive)) || !!net.hitting)));
   let inner;
   if (t.step === 'loading') inner = `<div class="info"><div class="q">♪</div><small>Szukam utworu…</small></div>`;
   else if (rev) inner = `${s.art ? `<img src="${esc(s.art)}" alt="">` : ''}<div class="info"><div class="yr">${s.y}</div><h3>${esc(s.t)}</h3><div>${esc(s.a)}</div></div>`;
@@ -603,15 +608,19 @@ function renderGame(){
     }
     if (t.step === 'challenge'){
       const others = state.players.filter(x => x.id !== p.id);
-      const chooser = t.chActive && pById(t.chActive);
+      const chooser = net.hitting ? pById(net.hitting) : t.chActive && pById(t.chActive);
+      const pend = secret() ? pending().map(k => pById(k)).filter(Boolean) : [];
+      const hidCh = secret() ? t.ch.filter(c => !can(c.pid)).map(c => pById(c.pid).name) : [];
       side = `<h2>Czy ktoś przechwytuje?</h2>
-        <p class="hint">${esc(p.name)} zatwierdził(a) odpowiedź. Każdy z pozostałych graczy może za 1 żeton nacisnąć HITSTER i wskazać inne miejsce.</p>
+        <p class="hint">${esc(p.name)} zatwierdził(a) odpowiedź. Każdy z pozostałych graczy może za 1 żeton nacisnąć HITSTER i wskazać ${secret() ? 'miejsce, w którym jego zdaniem powinna leżeć karta. Wskazane miejsca są ukryte do odkrycia karty' : 'inne miejsce'}.</p>
+        ${hidCh.length ? `<p class="hint"><b style="color:var(--gold)">HITSTER dali:</b> ${hidCh.map(esc).join(', ')}</p>` : ''}
+        ${pend.length ? `<p class="hint">${pend.map(x => esc(x.name)).join(', ')} wybiera miejsce…</p>` : ''}
         ${chooser ? (can(chooser.id) ? `<div class="chal"><b>${esc(chooser.name)}</b>: wskaż inne miejsce na osi czasu gracza ${esc(p.name)}. <button class="btn sm ghost" data-a="chcancel">Anuluj</button></div>` : `<div class="chal"><b>${esc(chooser.name)}</b> wskazuje miejsce na osi czasu…</div>`) : `
         <div class="hitters">${others.filter(o => can(o.id)).map(o => {
-          const did = t.ch.some(c => c.pid === o.id);
+          const did = t.ch.some(c => c.pid === o.id) || (net.role === 'host' && t.pend && pending().includes(o.id));
           return `<button class="btn hit" data-a="hit" data-pid="${o.id}" ${o.tokens < 1 || did ? 'disabled' : ''}>HITSTER! ${esc(o.name)} ${did ? '✓' : `(${o.tokens})`}</button>`;
         }).join('')}</div>`}
-        ${mine ? `<div class="actions"><button class="btn p xl" data-a="reveal" ${chooser ? 'disabled' : ''}>Odkryj kartę</button></div>` : ''}`;
+        ${mine ? `<div class="actions"><button class="btn p xl" data-a="reveal" ${chooser || pend.length ? 'disabled' : ''}>Odkryj kartę</button></div>` : ''}`;
     }
     if (t.step === 'reveal'){
       const r = t.res, s = t.song;
@@ -636,11 +645,11 @@ function renderGame(){
         ${mine ? `<div class="actions"><button class="btn g xl" data-a="next">${last ? 'Ogłoś zwycięzcę' : 'Następna tura'}</button></div>` : `<p class="hint">Czekamy, aż ${esc(p.name)} przejdzie do następnej tury.</p>`}`;
     }
     const ghosts = [];
-    if (t.slot != null) ghosts.push({ slot: t.slot, label: p.name, cls: t.step === 'reveal' ? '' : '', icon: t.step === 'reveal' ? (t.res.placeOk ? '✓' : '✗') : '?' });
-    t.ch.forEach(c => ghosts.push({ slot: c.slot, label: pById(c.pid).name, cls: 'ch', icon: t.step === 'reveal' ? (t.res.chRes.find(x => x.pid === c.pid)?.ok ? '✓' : '✗') : '!' }));
+    if (t.slot != null && seen(p.id)) ghosts.push({ slot: t.slot, label: p.name, cls: t.step === 'reveal' ? '' : '', icon: t.step === 'reveal' ? (t.res.placeOk ? '✓' : '✗') : '?' });
+    t.ch.filter(c => c.slot >= 0 && seen(c.pid)).forEach(c => ghosts.push({ slot: c.slot, label: pById(c.pid).name, cls: 'ch', icon: t.step === 'reveal' ? (t.res.chRes.find(x => x.pid === c.pid)?.ok ? '✓' : '✗') : '!' }));
     if (t.step === 'reveal' && t.res.bought) ghosts.length = 0;
-    const slots = (t.step === 'listen' && mine) || (t.step === 'challenge' && !!t.chActive && can(t.chActive));
-    const dis = new Set(t.step === 'challenge' ? [t.slot, ...t.ch.map(c => c.slot)] : []);
+    const slots = (t.step === 'listen' && mine) || (t.step === 'challenge' && ((!!t.chActive && can(t.chActive)) || !!net.hitting));
+    const dis = new Set(t.step === 'challenge' && !secret() ? [t.slot, ...t.ch.map(c => c.slot)] : []);
     // po odkryciu pokazujemy oś gracza aktywnego bez kart-duchów, jeśli karta już na niej leży
     const showGhosts = !(t.step === 'reveal' && t.res.winner === p.id);
     main = `${head}<div class="stage">${playerBox(t)}<div>${side}</div></div>
@@ -774,8 +783,14 @@ document.addEventListener('click', e => {
     case 'confirm': act('confirm', { g: guessesFromForm() }); break;
     case 'skip': act('skip'); break;
     case 'buyany': act('buyany', { pid: b.dataset.pid }); break;
-    case 'hit': act('hit', { pid: b.dataset.pid }); break;
-    case 'chcancel': act('chcancel'); break;
+    case 'hit':
+      if (net.role === 'client' && state.multi){ net.hitting = b.dataset.pid; act('hitting', { on: true }); render(); }
+      else act('hit', { pid: b.dataset.pid });
+      break;
+    case 'chcancel':
+      if (net.hitting){ net.hitting = null; act('hitting', { on: false }); render(); }
+      else act('chcancel');
+      break;
     case 'reveal': act('reveal'); break;
     case 'next': act('next'); break;
     case 'retry': loadSong(); break;
@@ -913,6 +928,7 @@ function guessesFromForm(){
 // Każdy ruch gracza przechodzi przez act(): lokalnie wykonuje się od razu, na telefonie trafia do gospodarza.
 function act(a, o = {}){
   if (net.role === 'client'){
+    if (a === 'choose' && net.hitting) net.hitting = null;
     if (net.mq && net.status === 'ok') net.mq.pub(topicHost(net.room), Object.assign({}, o, { type: 'act', a, from: net.cid }));
     else toast('Brak połączenia z gospodarzem – łączę ponownie…');
     return;
@@ -928,6 +944,10 @@ function doAct(a, o, actor){
     case 'choose':
       if (t.step === 'listen' && is(p.id)) choose(+o.slot);
       else if (t.step === 'challenge' && t.chActive && is(t.chActive)) choose(+o.slot);
+      else if (t.step === 'challenge' && actor && state.multi) challengeDirect(actor, +o.slot);
+      break;
+    case 'hitting':
+      if (t.step === 'challenge' && actor && actor !== p.id){ t.pend = t.pend || {}; if (o.on) t.pend[actor] = Date.now(); else delete t.pend[actor]; render(); if (o.on) setTimeout(render, 21000); }
       break;
     case 'guess':
       if (t.step === 'listen' && is(p.id) && ['gT', 'gA', 'gY'].includes(o.f)){ t[o.f] = String(o.v ?? '').slice(0, 120); save(); }
@@ -944,13 +964,23 @@ function doAct(a, o, actor){
       break;
     }
     case 'chcancel': if (t.step === 'challenge' && t.chActive && is(t.chActive)){ t.chActive = null; render(); } break;
-    case 'reveal': if (t.step === 'challenge' && !t.chActive && is(p.id)) reveal(); break;
+    case 'reveal': if (t.step === 'challenge' && !t.chActive && !pending().length && is(p.id)) reveal(); break;
     case 'next': if (t.step === 'reveal' && is(p.id)) nextTurn(); break;
     case 'buyany': if (is(o.pid)) buyAny(o.pid); break;
     case 'accept': if (t.step === 'reveal' && (o.v === 'titleAcc' || o.v === 'artistAcc' || o.v === 'both' || o.v)) acceptAnswer(o.v); break;
   }
 }
 
+const pending = () => { const t = state.turn; return t && t.pend ? Object.keys(t.pend).filter(k => Date.now() - t.pend[k] < 20000 && !t.ch.some(c => c.pid === k)) : []; };
+function challengeDirect(pid, slot){
+  const t = state.turn, x = pById(pid), cards = sorted(cur());
+  if (!x || x.id === cur().id || x.tokens < 1 || t.ch.some(c => c.pid === x.id) || !(slot >= 0 && slot <= cards.length)) return;
+  x.tokens--;
+  t.ch.push({ pid: x.id, slot });
+  if (t.pend) delete t.pend[x.id];
+  say(`${x.name}: HITSTER! (−1 żeton)`);
+  save(); render();
+}
 // --- gospodarz
 async function hostStart(code){
   netStop(true);
@@ -1019,7 +1049,7 @@ function assign(c, pid){
   c.send({ type: 'assigned', pid });
   save(); render();
 }
-function snapshot(){
+function snapshot(pid){
   const s = JSON.parse(JSON.stringify(state));
   delete s.devices; delete s.used;
   s.deckLeft = deckLeft();
@@ -1030,6 +1060,10 @@ function snapshot(){
     if (t.step === 'reveal') t.song = { id: so.id, a: so.a, t: so.t, y: so.y, art: so.art };
     else t.song = state.silent ? { id: 'x', a: so.a, t: so.t } : { id: 'x' };
   }
+  if (t && t.step !== 'reveal' && s.multi){
+    if (pid !== cur().id){ t.slot = null; t.gT = t.gA = t.gY = ''; }
+    t.ch = t.ch.map(c => c.pid === pid ? c : { pid: c.pid, slot: -1 });
+  }
   return s;
 }
 function broadcast(){
@@ -1038,8 +1072,7 @@ function broadcast(){
   queueMicrotask(() => {
     bcastQ = false;
     if (net.role !== 'host' || !state) return;
-    const s = snapshot();
-    net.conns.forEach(c => { if (c.open && c.pid) try { c.send({ type: 'state', s }); } catch {} });
+    net.conns.forEach(c => { if (c.open && c.pid) try { c.send({ type: 'state', s: snapshot(c.pid) }); } catch {} });
   });
 }
 function sendAll(m){ net.conns.forEach(c => { if (c.open && c.pid) try { c.send(m); } catch {} }); }
@@ -1157,6 +1190,7 @@ function clientMsg(m){
   else if (m.type === 'assigned'){ net.me = m.pid; net.lobby = null; }
   else if (m.type === 'state'){
     const prev = state; state = m.s;
+    if (!state.turn || state.turn.step !== 'challenge' || state.turn.ch.some(c => c.pid === net.me)) net.hitting = null;
     render();
     if (prev && prev.turn && state.turn && prev.turn.step !== 'reveal' && state.turn.step === 'reveal' && state.flash) flyCard();
     if (state.phase === 'win' && prev && prev.phase !== 'win') confetti();
