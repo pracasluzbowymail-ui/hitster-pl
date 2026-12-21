@@ -18,7 +18,7 @@ Na GitHub Pages gra działa prosto z gałęzi `main` (katalog główny).
 3. Każdy wybiera na telefonie swojego gracza. Muzyka gra tylko na urządzeniu gospodarza. Na telefonach gracze układają karty, wpisują odpowiedzi, wciskają HITSTER i kupują karty.
 4. Gracz bez telefonu może grać na ekranie gospodarza.
 
-Telefony łączą się bezpośrednio (WebRTC, biblioteka PeerJS). Darmowy serwer PeerJS służy tylko do odnalezienia się urządzeń. Nie trzeba zakładać kont. W niektórych sieciach komórkowych i firmowych połączenie może się nie udać, a na wspólnym Wi-Fi zwykle działa. Po odświeżeniu strony gracz wraca do pokoju automatycznie. Gospodarz klika „Wznów grę”, wtedy pokój ma ten sam kod.
+Ruchy graczy przesyła darmowy publiczny serwer wiadomości (MQTT po WebSocket: EMQX, a jeśli nie działa – HiveMQ lub Mosquitto). Telefony mogą być w dowolnej sieci, Wi-Fi albo dane komórkowe, i nie trzeba zakładać kont. Telefon nie dostaje tytułu, wykonawcy ani roku przed odkryciem karty. Po odświeżeniu strony gracz wraca do pokoju sam. Gospodarz klika „Wznów grę”, a pokój zachowuje ten sam kod.
 
 ## Wersja z własnym serwerem (opcjonalnie)
 Wymaga Node.js 16+: `npm start`, potem http://localhost:8080.
@@ -26,6 +26,6 @@ Serwer pośredniczy w zapytaniach do iTunes – przydaje się, gdy sieć blokuje
 
 ## Pliki
 - `songs.js` – baza ok. 1030 utworów (wykonawca | tytuł | rok pierwszego wydania | kategorie) – można dopisywać własne.
-- `vendor/` – biblioteki PeerJS (połączenie telefonów) i generator kodów QR.
+- `vendor/` – generator kodów QR.
 - `app.js` – logika gry, `style.css` – wygląd.
 - Stan gry zapisuje się automatycznie w przeglądarce (przycisk „Wznów grę”).
