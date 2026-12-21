@@ -15,7 +15,7 @@ Na GitHub Pages gra działa prosto z gałęzi `main` (katalog główny).
 
 1. Na urządzeniu podłączonym do głośnika lub telewizora wybierz w ustawieniach „Każdy na swoim telefonie” i rozpocznij grę.
 2. Pojawi się kod pokoju (4 znaki) i kod QR. Gracze skanują QR albo otwierają grę i wpisują kod w polu „Dołącz do gry”.
-3. Każdy wybiera na telefonie swojego gracza. Muzyka gra na urządzeniu gospodarza. W ustawieniach można włączyć „Muzyka: także na telefonach”, wtedy fragment gra też na każdym telefonie. Na telefonach gracze układają karty, wpisują odpowiedzi, wciskają HITSTER i kupują karty.
+3. Każdy wybiera na telefonie swojego gracza. Muzyka gra na urządzeniu gospodarza. W ustawieniach można wybrać, czy fragment gra też na wszystkich telefonach, czy tylko na telefonie gracza, który ma turę. Można też ustawić, czy miejsce wybrane przez gracza z tury jest widoczne dla innych od razu po zatwierdzeniu, czy dopiero po odkryciu karty. Na telefonach gracze układają karty, wpisują odpowiedzi, wciskają HITSTER i kupują karty.
 4. Gracz bez telefonu może grać na ekranie gospodarza.
 
 Ruchy graczy przesyła darmowy publiczny serwer wiadomości (MQTT po WebSocket: EMQX, a jeśli nie działa – HiveMQ lub Mosquitto). Telefony mogą być w dowolnej sieci, Wi-Fi albo dane komórkowe, i nie trzeba zakładać kont. Telefon nie dostaje tytułu, wykonawcy ani roku przed odkryciem karty. Po odświeżeniu strony gracz wraca do pokoju sam. Gospodarz klika „Wznów grę”, a pokój zachowuje ten sam kod.

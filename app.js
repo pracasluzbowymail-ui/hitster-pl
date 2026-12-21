@@ -203,6 +203,7 @@ const onPhone = pid => net.role === 'host' && net.conns.some(c => c.open && c.pi
 const can = pid => net.role === 'client' ? pid === net.me : !onPhone(pid);
 // w grze na telefonach miejsca i odpowiedzi innych graczy są ukryte aż do odkrycia karty
 const secret = () => !!(state && state.multi && net.role !== 'local');
+const pickShown = () => !state.multi || state.showPick !== false;
 const seen = pid => !secret() || state.turn.step === 'reveal' || can(pid);
 const prefs = Object.assign({ players: [{ n: 'Gracz 1', d: 'o' }, { n: 'Gracz 2', d: 'o' }], target: 10, cats: ['all'], vol: 0.8, strict: true }, store.get(PREF) || {});
 let setupDraft = JSON.parse(JSON.stringify(prefs));
@@ -272,7 +273,7 @@ const RULES = `
 <li><b>Original</b>: wystarczy dobre miejsce. <b>Pro</b>: miejsce + tytuł + wykonawca. <b>Expert</b>: dodatkowo dokładny rok.</li>
 <li>Poprawna odpowiedź = karta zostaje. Niepoprawna = karta odpada, chyba że ktoś ją <b>przechwyci</b>.</li>
 <li><b>HITSTER!</b> Po zatwierdzeniu, a przed odkryciem, inni gracze mogą wydać 1 żeton i wskazać inne miejsce na osi czasu aktywnego gracza. Jeśli aktywny gracz się pomylił, a przechwytujący trafił – karta trafia do przechwytującego. Żeton przepada zawsze.</li>
-<li>W grze <b>na kilku telefonach</b> po zatwierdzeniu wszyscy widzą, gdzie gracz z tury położył kartę, ale przechwytujący nie widzą nawzajem swoich wyborów. Kilku z nich może wskazać to samo miejsce – jeśli trafią, kartę dostaje ten, kto wskazał je pierwszy.</li>
+<li>W grze <b>na kilku telefonach</b> przechwytujący nie widzą nawzajem swoich wyborów, a wpisany tytuł i wykonawca są ukryte do odkrycia. Miejsce gracza z tury jest po zatwierdzeniu widoczne albo ukryte – do wyboru w ustawieniach. Kilku przechwytujących może wskazać to samo miejsce – jeśli trafią, kartę dostaje ten, kto wskazał je pierwszy.</li>
 <li>Żetony: +1 za poprawny tytuł i wykonawcę we własnej turze · 1 żeton = pominięcie utworu · 3 żetony = kupienie karty bez zgadywania.</li>
 <li><b>Kupno karty</b> (przycisk przy graczu w tabeli wyników): każdy gracz, w dowolnym momencie, także poza swoją turą. Dostaje nową kartę z talii, od razu położoną we właściwym miejscu, i nie traci tury.</li>
 <li>Tytuł i wykonawcę aplikacja sprawdza dokładnie (1:1) albo tolerancyjnie – do wyboru w ustawieniach. Po odkryciu karty gracze mogą wspólnie <b>uznać</b> odpowiedź, którą aplikacja odrzuciła.</li>
@@ -292,7 +293,7 @@ function renderSetup(){
   <section class="hero">
     <div>
       <h1>Ułóż historię muzyki na swojej osi czasu</h1>
-      <p>Słuchaj fragmentów prawdziwych przebojów, zgaduj rok wydania i wciskaj HITSTER, gdy rywal się pomyli. Gra na jednym urządzeniu – telefonie, tablecie, komputerze albo telewizorze.</p>
+      <p>Słuchaj fragmentów prawdziwych przebojów, zgaduj rok wydania i wciskaj HITSTER, gdy rywal się pomyli. Grajcie na jednym urządzeniu – telefonie, tablecie, komputerze albo telewizorze – albo każdy na swoim telefonie.</p>
     </div>
     <div class="disc" aria-hidden="true"></div>
   </section>
@@ -353,9 +354,16 @@ function renderSetup(){
         <span class="lab" style="margin-top:14px">Muzyka</span>
         <div class="seg" role="group" aria-label="Gdzie gra muzyka">
           <button data-a="phaudio" data-v="0" class="${d.phoneAudio ? '' : 'on'}" aria-pressed="${!d.phoneAudio}">Tylko na tym urządzeniu</button>
-          <button data-a="phaudio" data-v="1" class="${d.phoneAudio ? 'on' : ''}" aria-pressed="${!!d.phoneAudio}">Także na telefonach</button>
+          <button data-a="phaudio" data-v="1" class="${d.phoneAudio === true ? 'on' : ''}" aria-pressed="${d.phoneAudio === true}">Także na wszystkich telefonach</button>
+          <button data-a="phaudio" data-v="turn" class="${d.phoneAudio === 'turn' ? 'on' : ''}" aria-pressed="${d.phoneAudio === 'turn'}">Na telefonie tylko w swojej turze</button>
         </div>
-        ${d.phoneAudio ? '<p class="muted" style="margin:8px 0 0">Każdy telefon odtworzy fragment u siebie (przydaje się, gdy gracze są w różnych miejscach). Telefon może poprosić o dotknięcie „Odtwórz”.</p>' : ''}` : ''}
+        ${d.phoneAudio ? `<p class="muted" style="margin:8px 0 0">${d.phoneAudio === 'turn' ? 'Fragment zagra też na telefonie gracza, który ma turę – pozostali słuchają z tego urządzenia.' : 'Każdy telefon odtworzy fragment u siebie (przydaje się, gdy gracze są w różnych miejscach).'} Telefon może poprosić o dotknięcie „Odtwórz”.</p>` : ''}
+        <span class="lab" style="margin-top:14px">Miejsce gracza z tury</span>
+        <div class="seg" role="group" aria-label="Miejsce gracza z tury">
+          <button data-a="showpick" data-v="1" class="${d.showPick !== false ? 'on' : ''}" aria-pressed="${d.showPick !== false}">Widoczne po zatwierdzeniu</button>
+          <button data-a="showpick" data-v="0" class="${d.showPick === false ? 'on' : ''}" aria-pressed="${d.showPick === false}">Ukryte do odkrycia karty</button>
+        </div>
+        ` : ''}
       </div>
       <button class="btn g xl" data-a="start" ${pool.length < d.players.length + 3 ? 'disabled' : ''}>Zaczynamy</button>
     </section>
@@ -368,7 +376,7 @@ function renderSetup(){
 }
 function startGame(){
   const d = setupDraft;
-  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); prefs.strict = d.strict !== false; prefs.multi = !!d.multi; prefs.phoneAudio = !!d.phoneAudio; savePrefs();
+  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); prefs.strict = d.strict !== false; prefs.multi = !!d.multi; prefs.phoneAudio = d.phoneAudio || false; prefs.showPick = d.showPick !== false; savePrefs();
   const pool = shuffle(poolFor(d.cats));
   const used = [];
   const players = d.players.map((p, i) => {
@@ -377,7 +385,7 @@ function startGame(){
   });
   const keep = d.multi && net.role === 'host' && net.mq && state ? { room: net.room, devices: state.devices } : null;
   if (!keep) netStop();
-  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, multi: !!d.multi, phoneAudio: !!(d.multi && d.phoneAudio), turn: null, flash: null };
+  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, multi: !!d.multi, phoneAudio: d.multi ? d.phoneAudio || false : false, showPick: d.showPick !== false, turn: null, flash: null };
   if (d.multi && !keep){ state.phase = 'lobby'; hostStart(newCode()); render(); return; }
   newTurn();
   if (keep){ state.room = keep.room; state.devices = keep.devices; save(); render(); }
@@ -430,7 +438,7 @@ function choose(i){
   const t = state.turn;
   if (t.step === 'listen'){ t.slot = i; render(); }
   else if (t.step === 'challenge' && t.chActive){
-    if (i === t.slot || (!secret() && t.ch.some(c => c.slot === i))) return;
+    if ((i === t.slot && pickShown()) || (!secret() && t.ch.some(c => c.slot === i))) return;
     const p = pById(t.chActive);
     if (!p || p.tokens < 1) return;
     p.tokens--;
@@ -621,7 +629,7 @@ function renderGame(){
       const pend = secret() ? pending().map(k => pById(k)).filter(Boolean) : [];
       const hidCh = secret() ? t.ch.filter(c => !can(c.pid)).map(c => pById(c.pid).name) : [];
       side = `<h2>Czy ktoś przechwytuje?</h2>
-        <p class="hint">${esc(p.name)} zatwierdził(a) odpowiedź. Każdy z pozostałych graczy może za 1 żeton nacisnąć HITSTER i wskazać inne miejsce${secret() ? '. Miejsca wskazane przez innych przechwytujących są ukryte do odkrycia karty' : ''}.</p>
+        <p class="hint">${esc(p.name)} zatwierdził(a) odpowiedź. Każdy z pozostałych graczy może za 1 żeton nacisnąć HITSTER i wskazać ${secret() && !pickShown() ? 'miejsce, w którym jego zdaniem powinna leżeć karta. Wybór gracza z tury i innych przechwytujących zobaczycie po odkryciu karty' : `inne miejsce${secret() ? '. Miejsca wskazane przez innych przechwytujących są ukryte do odkrycia karty' : ''}`}.</p>
         ${hidCh.length ? `<p class="hint"><b style="color:var(--gold)">HITSTER dali:</b> ${hidCh.map(esc).join(', ')}</p>` : ''}
         ${pend.length ? `<p class="hint">${pend.map(x => esc(x.name)).join(', ')} wybiera miejsce…</p>` : ''}
         ${chooser ? (can(chooser.id) ? `<div class="chal"><b>${esc(chooser.name)}</b>: wskaż inne miejsce na osi czasu gracza ${esc(p.name)}. <button class="btn sm ghost" data-a="chcancel">Anuluj</button></div>` : `<div class="chal"><b>${esc(chooser.name)}</b> wskazuje miejsce na osi czasu…</div>`) : `
@@ -654,11 +662,11 @@ function renderGame(){
         ${mine ? `<div class="actions"><button class="btn g xl" data-a="next">${last ? 'Ogłoś zwycięzcę' : 'Następna tura'}</button></div>` : `<p class="hint">Czekamy, aż ${esc(p.name)} przejdzie do następnej tury.</p>`}`;
     }
     const ghosts = [];
-    if (t.slot != null && (seen(p.id) || t.step === 'challenge')) ghosts.push({ slot: t.slot, label: p.name, cls: t.step === 'reveal' ? '' : '', icon: t.step === 'reveal' ? (t.res.placeOk ? '✓' : '✗') : '?' });
+    if (t.slot != null && (seen(p.id) || (t.step === 'challenge' && pickShown()))) ghosts.push({ slot: t.slot, label: p.name, cls: t.step === 'reveal' ? '' : '', icon: t.step === 'reveal' ? (t.res.placeOk ? '✓' : '✗') : '?' });
     t.ch.filter(c => c.slot >= 0 && seen(c.pid)).forEach(c => ghosts.push({ slot: c.slot, label: pById(c.pid).name, cls: 'ch', icon: t.step === 'reveal' ? (t.res.chRes.find(x => x.pid === c.pid)?.ok ? '✓' : '✗') : '!' }));
     if (t.step === 'reveal' && t.res.bought) ghosts.length = 0;
     const slots = (t.step === 'listen' && mine) || (t.step === 'challenge' && ((!!t.chActive && can(t.chActive)) || !!net.hitting));
-    const dis = new Set(t.step === 'challenge' ? (secret() ? [t.slot] : [t.slot, ...t.ch.map(c => c.slot)]) : []);
+    const dis = new Set(t.step === 'challenge' ? (secret() ? (pickShown() ? [t.slot] : []) : [t.slot, ...t.ch.map(c => c.slot)]) : []);
     // po odkryciu pokazujemy oś gracza aktywnego bez kart-duchów, jeśli karta już na niej leży
     const showGhosts = !(t.step === 'reveal' && t.res.winner === p.id);
     main = `${head}<div class="stage">${playerBox(t)}<div>${side}</div></div>
@@ -767,7 +775,8 @@ document.addEventListener('click', e => {
     case 'strict': d.strict = b.dataset.v === '1'; renderSetup(); break;
     case 'accept': act('accept', { v: b.dataset.v }); break;
     case 'multi': d.multi = b.dataset.v === '1'; renderSetup(); break;
-    case 'phaudio': d.phoneAudio = b.dataset.v === '1'; renderSetup(); break;
+    case 'showpick': d.showPick = b.dataset.v === '1'; renderSetup(); break;
+    case 'phaudio': d.phoneAudio = b.dataset.v === 'turn' ? 'turn' : b.dataset.v === '1'; renderSetup(); break;
     case 'invite': inviteModal(); break;
     case 'begin': if (state && state.phase === 'lobby' && net.role !== 'client'){ state.phase = 'game'; closeModal(); newTurn(); } break;
     case 'copylink': navigator.clipboard.writeText(roomLink()).then(() => toast('Skopiowano link'), () => {}); break;
@@ -807,7 +816,7 @@ document.addEventListener('click', e => {
     case 'silent': state.silent = true; toast('Tryb bez dźwięku: tytuł i wykonawca są widoczne, zgadujecie rok'); loadSong(); break;
     case 'endnow': { const best = state.players.slice().sort((x, y) => y.cards.length - x.cards.length)[0]; state.phase = 'win'; state.winner = best.id; save(); render(); confetti(); break; }
     case 'peek': { const det = $('#d-' + b.dataset.pid); if (det){ det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else $('#tl-main')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
-    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats, strict: state.strict !== false, multi: !!state.multi, phoneAudio: !!state.phoneAudio }; startGame(); break; }
+    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats, strict: state.strict !== false, multi: !!state.multi, phoneAudio: state.phoneAudio || false, showPick: state.showPick !== false }; startGame(); break; }
     case 'newsetup': store.del(KEY); netStop(); state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render(); break;
   }
 });
@@ -984,7 +993,7 @@ function doAct(a, o, actor){
 const pending = () => { const t = state.turn; return t && t.pend ? Object.keys(t.pend).filter(k => Date.now() - t.pend[k] < 20000 && !t.ch.some(c => c.pid === k)) : []; };
 function challengeDirect(pid, slot){
   const t = state.turn, x = pById(pid), cards = sorted(cur());
-  if (!x || x.id === cur().id || slot === t.slot || x.tokens < 1 || t.ch.some(c => c.pid === x.id) || !(slot >= 0 && slot <= cards.length)) return;
+  if (!x || x.id === cur().id || (slot === t.slot && pickShown()) || x.tokens < 1 || t.ch.some(c => c.pid === x.id) || !(slot >= 0 && slot <= cards.length)) return;
   x.tokens--;
   t.ch.push({ pid: x.id, slot });
   if (t.pend) delete t.pend[x.id];
@@ -1069,10 +1078,10 @@ function snapshot(pid){
     const so = t.song;
     if (t.step === 'reveal') t.song = { id: so.id, a: so.a, t: so.t, y: so.y, art: so.art };
     else t.song = state.silent ? { id: 'x', a: so.a, t: so.t } : { id: 'x' };
-    if (state.phoneAudio && so.preview) t.song.preview = so.preview;
+    if (so.preview && (state.phoneAudio === true || (state.phoneAudio === 'turn' && pid === cur().id))) t.song.preview = so.preview;
   }
   if (t && t.step !== 'reveal' && s.multi){
-    if (pid !== cur().id){ if (t.step !== 'challenge') t.slot = null; t.gT = t.gA = t.gY = ''; }
+    if (pid !== cur().id){ if (t.step !== 'challenge' || !pickShown()) t.slot = null; t.gT = t.gA = t.gY = ''; }
     t.ch = t.ch.map(c => c.pid === pid ? c : { pid: c.pid, slot: -1 });
   }
   return s;
@@ -1201,7 +1210,7 @@ function clientMsg(m){
   else if (m.type === 'assigned'){ net.me = m.pid; net.lobby = null; }
   else if (m.type === 'state'){
     const prev = state; state = m.s;
-    const pv = state.phase === 'game' && state.phoneAudio && state.turn && state.turn.song && state.turn.song.preview;
+    const pv = state.phase === 'game' && state.turn && state.turn.song && state.turn.song.preview;
     if (pv){ if (audio.src !== pv){ setSrc(pv); playAudio(); } }
     else if (audio.getAttribute('src')) setSrc(null);
     if (!state.turn || state.turn.step !== 'challenge' || state.turn.ch.some(c => c.pid === net.me)) net.hitting = null;
