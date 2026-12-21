@@ -1,0 +1,9 @@
+{
+  "name": "hitster-pl",
+  "version": "1.0.0",
+  "description": "Muzyczna gra imprezowa po polsku – układanie utworów na osi czasu (fragmenty z iTunes Search API).",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=16" },
+  "license": "MIT"
+}

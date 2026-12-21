@@ -1,0 +1,712 @@
+/* Hitster PL – logika gry. Zwykły skrypt, bez bundlera. */
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'hitsterpl.save.v1', PREF = 'hitsterpl.prefs.v1', CACHE = 'hitsterpl.cache.v1';
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+const DIFFS = { o: 'Original', p: 'Pro', e: 'Expert' };
+const DIFF_INFO = {
+  o: 'poprawne miejsce na osi czasu',
+  p: 'miejsce + tytuł + wykonawca',
+  e: 'miejsce + tytuł + wykonawca + dokładny rok'
+};
+
+/* ---------- baza utworów ---------- */
+const SONGS = window.SONGS_RAW.trim().split('\n').map(line => {
+  const [a, t, y, tags] = line.split('|');
+  return { id: base(a + '-' + t).replace(/[^a-z0-9]+/g, '-'), a, t, y: +y, tags: tags || '', l: (tags || '').includes('l') };
+});
+const decade = (from, to) => s => s.y >= from && s.y <= to;
+const CATS = [
+  { id: 'all', n: 'Wszystkie kategorie' },
+  { id: 'pl', n: 'Polskie przeboje', f: s => s.l },
+  { id: 'int', n: 'Zagraniczne przeboje', f: s => !s.l },
+  { id: 'dp', n: 'Disco polo', f: s => s.tags.includes('d') },
+  { id: 'pop', n: 'Pop', f: s => s.tags.includes('p') },
+  { id: 'rock', n: 'Rock', f: s => s.tags.includes('r') },
+  { id: 'hh', n: 'Hip-hop i rap', f: s => s.tags.includes('h') },
+  { id: 'film', n: 'Muzyka filmowa', f: s => s.tags.includes('f') },
+  { id: 'd60', n: 'Lata 60.', f: decade(1960, 1969) },
+  { id: 'd70', n: 'Lata 70.', f: decade(1970, 1979) },
+  { id: 'd80', n: 'Lata 80.', f: decade(1980, 1989) },
+  { id: 'd90', n: 'Lata 90.', f: decade(1990, 1999) },
+  { id: 'd00', n: 'Lata 2000–2009', f: decade(2000, 2009) },
+  { id: 'd10', n: 'Lata 2010–2019', f: decade(2010, 2019) },
+  { id: 'd20', n: 'Lata 2020–2026', f: decade(2020, 2026) }
+];
+function poolFor(cats){
+  if (!cats.length || cats.includes('all')) return SONGS.slice();
+  const fs = CATS.filter(c => cats.includes(c.id) && c.f).map(c => c.f);
+  return SONGS.filter(s => fs.some(f => f(s)));
+}
+
+/* ---------- porównywanie tekstu (literówki, zapis) ---------- */
+function base(s){
+  return String(s || '').toLowerCase().replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/ß/g, 'ss').replace(/æ/g, 'ae')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function clean(s){ return s.replace(/&/g, ' and ').replace(/\+/g, ' and ').replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim().replace(/^the /, ''); }
+// warianty tytułu: rdzeń (bez nawiasów, feat., „- Remastered”) i pełny
+function titleForms(t){
+  let b = base(t).replace(/'/g, '').replace(/\s+-\s+.*$/, '');
+  const full = clean(b.replace(/\b(feat|ft|featuring)\b\.?.*$/, '').replace(/[()[\]]/g, ' '));
+  const core = clean(b.replace(/\s*[([].*?[)\]]/g, ' ').replace(/\b(feat|ft|featuring)\b\.?.*$/, ''));
+  return [...new Set([core, full].filter(Boolean))];
+}
+function artistForms(a){
+  const b = base(a).replace(/'/g, '').replace(/\./g, '');
+  const forms = [clean(b)];
+  if (!b.includes(',')) b.split(/\s*(?:&|\+|\bfeat\b|\bft\b|\bfeaturing\b|\bwith\b|\band\b|\bx\b|\bi\b)\s*/).forEach(p => { p = clean(p); if (p.length >= 3) forms.push(p); });
+  return [...new Set(forms.filter(Boolean))];
+}
+function lev(a, b){
+  if (a === b) return 0;
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++){
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+function close(g, a){
+  if (!g || !a) return false;
+  if (g === a) return true;
+  const gc = g.replace(/ /g, ''), ac = a.replace(/ /g, '');
+  if (gc === ac) return true;
+  const L = ac.length;
+  const allowed = L <= 3 ? 0 : L <= 6 ? 1 : L <= 12 ? 2 : Math.floor(L * 0.2);
+  if (lev(gc, ac) <= allowed) return true;
+  // fragment długiego tytułu: co najmniej 70% znaków
+  if (L >= 10 && gc.length >= L * 0.7 && ac.includes(gc)) return true;
+  return false;
+}
+const matchTitle = (guess, answer) => { const gs = titleForms(guess), as = titleForms(answer); return gs.some(g => as.some(a => close(g, a))); };
+const matchArtist = (guess, answer) => { const g = clean(base(guess).replace(/'/g, '').replace(/\./g, '')); return !!g && artistForms(answer).some(a => close(g, a)); };
+
+/* ---------- iTunes Search API (JSONP → własny backend /api/search) ---------- */
+const api = { order: ['jsonp', 'proxy'], fails: 0 };
+let jsonpN = 0;
+function jsonp(url, ms = 9000){
+  return new Promise((res, rej) => {
+    const cb = '__itunes_cb' + (++jsonpN) + '_' + Date.now();
+    const s = document.createElement('script');
+    let done = false;
+    const fin = (err, data) => {
+      if (done) return; done = true; clearTimeout(t);
+      window[cb] = () => {}; s.remove();
+      err ? rej(err) : res(data);
+    };
+    const t = setTimeout(() => fin(new Error('Przekroczono czas odpowiedzi')), ms);
+    window[cb] = d => fin(null, d);
+    s.onerror = () => fin(new Error('Błąd ładowania JSONP'));
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+async function itunesSearch(term, country){
+  const q = `term=${encodeURIComponent(term)}&media=music&entity=song&limit=25&country=${country}`;
+  for (const how of api.order){
+    try {
+      let d;
+      if (how === 'jsonp') d = await jsonp('https://itunes.apple.com/search?' + q);
+      else {
+        if (!/^https?:$/.test(location.protocol)) continue;
+        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 9000);
+        const r = await fetch('api/search?' + q, { signal: ctrl.signal }); clearTimeout(t);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        d = await r.json();
+      }
+      if (!d || !Array.isArray(d.results)) throw new Error('Zła odpowiedź');
+      api.order = [how, ...api.order.filter(x => x !== how)];
+      api.fails = 0;
+      return d.results;
+    } catch (e) { /* próbujemy kolejnej metody */ }
+  }
+  api.fails++;
+  const err = new Error('Brak połączenia z iTunes'); err.network = true; throw err;
+}
+const BAD = /karaoke|tribute|originally performed|made famous|in the style of|as made famous|cover version|backing track|8-bit|8 bit|lullaby|music box|piano version|re-recorded|rerecorded|sped up|slowed|workout|tiktok/i;
+const VARIANT = /\blive\b|remix|\bmix\b|acoustic|demo|instrumental|edit\)|version|unplugged|session/i;
+function pickTrack(s, results){
+  const title = s.t, arts = artistForms(s.a);
+  const cands = results.filter(r => r && r.previewUrl && (r.kind === 'song' || r.wrapperType === 'track')
+    && !BAD.test(`${r.trackName} ${r.collectionName || ''} ${r.artistName}`)
+    && (() => { const ra = artistForms(r.artistName || ''); return ra.some(x => arts.some(y => close(x, y) || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y)))); })()
+    && titleForms(r.trackName || '').some(x => titleForms(title).some(y => close(x, y) || (y.length >= 5 && x.startsWith(y)) || (x.length >= 5 && y.startsWith(x)))))
+    .map(r => {
+      let sc = 0;
+      const rt = titleForms(r.trackName)[0], st = titleForms(title)[0];
+      if (rt === st) sc += 3;
+      if (VARIANT.test(r.trackName) && !VARIANT.test(title)) sc -= 5;
+      if (/\blive\b|karaoke|christmas party/i.test(r.collectionName || '') && !/live/i.test(title)) sc -= 3;
+      return { r, sc, yr: r.releaseDate ? +String(r.releaseDate).slice(0, 4) : 9999 };
+    })
+    .sort((a, b) => b.sc - a.sc || a.yr - b.yr);
+  if (!cands.length) return null;
+  const best = cands[0].r;
+  // weryfikacja roku: najwcześniejsze wydanie tego samego nagrania w iTunes
+  const exact = cands.filter(c => c.sc >= 3).map(c => c.yr).filter(y => y > 1900 && y < 2100);
+  const earliest = exact.length ? Math.min(...exact) : null;
+  return { preview: best.previewUrl, art: (best.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'), itYear: earliest };
+}
+function verifyYear(s, info){
+  // Daty remasterów/kompilacji bywają późniejsze, nigdy wcześniejsze od oryginału.
+  // Jeśli iTunes zna wcześniejsze wydanie (do 3 lat), traktujemy je jako pierwsze wydanie.
+  if (info.itYear && info.itYear < s.y && s.y - info.itYear <= 3) return info.itYear;
+  return s.y;
+}
+const cache = store.get(CACHE) || {};
+async function resolveSong(s){
+  const c = cache[s.id];
+  if (c && c.preview && Date.now() - c.at < 7 * 864e5) return c.none ? null : c;
+  const term = `${artistForms(s.a)[0]} ${titleForms(s.t)[0]}`;
+  const countries = s.l ? ['PL', 'US'] : ['US', 'PL'];
+  for (const ct of countries){
+    const res = await itunesSearch(term, ct);
+    const info = pickTrack(s, res);
+    if (info){
+      const out = { preview: info.preview, art: info.art, y: verifyYear(s, info), at: Date.now() };
+      cache[s.id] = out; store.set(CACHE, cache);
+      return out;
+    }
+  }
+  return null;
+}
+
+/* ---------- stan ---------- */
+let state = null;
+const prefs = Object.assign({ players: [{ n: 'Gracz 1', d: 'o' }, { n: 'Gracz 2', d: 'o' }], target: 10, cats: ['all'], vol: 0.8 }, store.get(PREF) || {});
+let setupDraft = JSON.parse(JSON.stringify(prefs));
+const savePrefs = () => store.set(PREF, prefs);
+function save(){
+  if (state && state.phase !== 'setup') store.set(KEY, state);
+  window.claude?.hot?.snapshot?.(() => state);
+}
+const cur = () => state.players[state.cur];
+const sorted = p => p.cards.slice().sort((a, b) => a.y - b.y || a.a.localeCompare(b.a));
+const slotOk = (cards, i, y) => (i === 0 || cards[i - 1].y <= y) && (i === cards.length || y <= cards[i].y);
+const pById = id => state.players.find(p => p.id === id);
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- audio ---------- */
+const audio = new Audio();
+audio.preload = 'auto';
+audio.volume = prefs.vol;
+let audioFailGuard = 0;
+audio.addEventListener('timeupdate', () => { const b = $('#prog i'); if (b) b.style.width = Math.min(100, audio.currentTime / (audio.duration || 30) * 100) + '%'; });
+['play', 'pause', 'ended'].forEach(ev => audio.addEventListener(ev, playUI));
+audio.addEventListener('error', () => {
+  if (!state || !state.turn || !audio.getAttribute('src')) return;
+  const t = state.turn;
+  if (t.step === 'listen' && t.song && t.song.preview && audio.src === t.song.preview && audioFailGuard < 5){
+    audioFailGuard++;
+    delete cache[t.song.id]; store.set(CACHE, cache);
+    toast('Fragment utworu niedostępny – losuję inny utwór');
+    loadSong();
+  }
+});
+function setSrc(url){
+  if (!url){ audio.pause(); audio.removeAttribute('src'); audio.load(); return; }
+  if (audio.src !== url){ audio.src = url; audio.load(); }
+}
+function playAudio(){ if (!audio.getAttribute('src')) return; audio.play().catch(e => { window.__playErr = String(e); }); }
+function playUI(){
+  const b = $('#pp'); if (!b) return;
+  const on = !audio.paused && !audio.ended;
+  b.innerHTML = on ? ICON.pause : ICON.play;
+  b.setAttribute('aria-label', on ? 'Pauza' : 'Odtwórz');
+  document.body.classList.toggle('playing', on);
+}
+const ICON = {
+  play: '<svg class="svg" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg class="svg" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+  replay: '<svg class="svg" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
+  vol: '<svg class="svg" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg>'
+};
+
+/* ---------- UI pomocnicze ---------- */
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+function coins(n){ return `<span class="tok" aria-label="${n} żetonów">${n <= 5 ? '<i class="coin"></i>'.repeat(n) : '<i class="coin"></i>×' + n}${n === 0 ? '<span class="muted">0</span>' : ''}</span>`; }
+function modal(html){ const m = $('#modal'); m.innerHTML = `<div class="panel">${html}</div>`; m.hidden = false; m.querySelector('button')?.focus(); }
+function closeModal(){ $('#modal').hidden = true; }
+const RULES = `
+<h2>Zasady</h2>
+<ul>
+<li>Każdy gracz zaczyna z <b>jedną odkrytą kartą</b> i <b>dwoma żetonami</b>.</li>
+<li>W swojej turze słuchasz fragmentu i umieszczasz kartę na <b>swojej osi czasu</b> – kliknij miejsce (+) albo przeciągnij kartę z pytajnikiem.</li>
+<li><b>Original</b>: wystarczy dobre miejsce. <b>Pro</b>: miejsce + tytuł + wykonawca. <b>Expert</b>: dodatkowo dokładny rok.</li>
+<li>Poprawna odpowiedź = karta zostaje. Niepoprawna = karta odpada, chyba że ktoś ją <b>przechwyci</b>.</li>
+<li><b>HITSTER!</b> Po zatwierdzeniu, a przed odkryciem, inni gracze mogą wydać 1 żeton i wskazać inne miejsce na osi czasu aktywnego gracza. Jeśli aktywny gracz się pomylił, a przechwytujący trafił – karta trafia do przechwytującego. Żeton przepada zawsze.</li>
+<li>Żetony: +1 za poprawny tytuł i wykonawcę we własnej turze · 1 żeton = pominięcie utworu · 3 żetony = kupienie karty bez zgadywania.</li>
+<li>Karty o tym samym roku można kłaść obok siebie w dowolnej kolejności.</li>
+<li>Wygrywa pierwsza osoba, która zbierze ustaloną liczbę kart (karta startowa się liczy).</li>
+</ul>
+<div class="actions"><button class="btn g" data-a="close">Rozumiem</button></div>`;
+
+/* ---------- konfiguracja ---------- */
+function renderSetup(){
+  const d = setupDraft;
+  const saved = store.get(KEY);
+  const pool = poolFor(d.cats);
+  const tooFew = pool.length < d.players.length + 12;
+  $('#topr').innerHTML = `<button class="btn sm ghost" data-a="rules">Zasady</button>`;
+  app.innerHTML = `
+  <section class="hero">
+    <div>
+      <h1>Ułóż historię muzyki na swojej osi czasu</h1>
+      <p>Słuchaj fragmentów prawdziwych przebojów, zgaduj rok wydania i wciskaj HITSTER, gdy rywal się pomyli. Gra na jednym urządzeniu – telefonie, tablecie, komputerze albo telewizorze.</p>
+    </div>
+    <div class="disc" aria-hidden="true"></div>
+  </section>
+  ${saved && saved.phase && saved.phase !== 'setup' ? `
+  <div class="panel resume">
+    <div><h3>Zapisana rozgrywka</h3><div class="muted">${esc(saved.players.map(p => `${p.name} (${p.cards.length})`).join(' · '))} · do ${saved.target} kart</div></div>
+    <div class="row"><button class="btn p" data-a="resume">Wznów grę</button><button class="btn ghost sm" data-a="drop">Usuń zapis</button></div>
+  </div>` : ''}
+  <div class="setup">
+    <section class="panel">
+      <h2>Gracze lub drużyny</h2>
+      <div class="plist">
+        ${d.players.map((p, i) => `
+        <div class="prow">
+          <span class="n">${i + 1}</span>
+          <input type="text" id="pn${i}" data-pi="${i}" value="${esc(p.n)}" maxlength="24" aria-label="Nazwa gracza ${i + 1}">
+          <div class="seg" role="group" aria-label="Poziom trudności gracza ${i + 1}">
+            ${Object.entries(DIFFS).map(([k, v]) => `<button data-a="diff" data-i="${i}" data-v="${k}" class="${p.d === k ? 'on' : ''}" aria-pressed="${p.d === k}" title="${DIFF_INFO[k]}">${v}</button>`).join('')}
+          </div>
+          <button class="icon" data-a="delp" data-i="${i}" ${d.players.length <= 2 ? 'disabled' : ''} aria-label="Usuń gracza ${i + 1}">×</button>
+        </div>`).join('')}
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn sm" data-a="addp" ${d.players.length >= 10 ? 'disabled' : ''}>+ Dodaj gracza</button>
+        <span class="muted">${d.players.length} / 10</span>
+      </div>
+      <p class="muted" style="margin-bottom:0">Original – ${DIFF_INFO.o}. Pro – ${DIFF_INFO.p}. Expert – ${DIFF_INFO.e}.</p>
+    </section>
+    <section class="panel">
+      <div class="field">
+        <span class="lab">Karty do zwycięstwa</span>
+        <div class="seg big" role="group" aria-label="Karty do zwycięstwa">
+          ${[5, 7, 10, 15].map(n => `<button data-a="target" data-v="${n}" class="${d.target === n ? 'on' : ''}" aria-pressed="${d.target === n}">${n}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <span class="lab">Kategorie <span class="muted">(możesz wybrać kilka)</span></span>
+        <div class="chips">
+          ${CATS.map(c => `<button class="chip ${c.id === 'all' ? 'all' : ''} ${d.cats.includes(c.id) ? 'on' : ''}" data-a="cat" data-v="${c.id}" aria-pressed="${d.cats.includes(c.id)}">${c.n}</button>`).join('')}
+        </div>
+        <p class="${tooFew ? '' : 'muted'}" style="${tooFew ? 'color:var(--gold)' : ''}">W puli: <b>${pool.length}</b> utworów${tooFew ? ' – to mało na tę liczbę graczy, dodaj kategorię.' : ''}</p>
+      </div>
+      <button class="btn g xl" data-a="start" ${pool.length < d.players.length + 3 ? 'disabled' : ''}>Zaczynamy</button>
+    </section>
+  </div>
+  <details class="panel rules"><summary>Jak grać?</summary>${RULES.replace(/<h2>.*?<\/h2>/, '').replace(/<div class="actions">.*<\/div>/s, '')}</details>`;
+}
+function startGame(){
+  const d = setupDraft;
+  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); savePrefs();
+  const pool = shuffle(poolFor(d.cats));
+  const used = [];
+  const players = d.players.map((p, i) => {
+    const s = pool.pop(); used.push(s.id);
+    return { id: 'p' + i, name: p.n.trim() || `Gracz ${i + 1}`, diff: p.d, tokens: 2, cards: [{ id: s.id, a: s.a, t: s.t, y: s.y }] };
+  });
+  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, turn: null, flash: null };
+  newTurn();
+}
+
+/* ---------- tura ---------- */
+function newTurn(){
+  state.turn = { step: 'loading', song: null, slot: null, gT: '', gA: '', gY: '', ch: [], chActive: null, res: null };
+  state.flash = null;
+  loadSong();
+}
+let loadSeq = 0;
+async function loadSong(){
+  const seq = ++loadSeq;
+  const t = state.turn;
+  t.step = 'loading'; t.song = null; t.slot = null; t.err = null;
+  setSrc(null);
+  render();
+  const pool = shuffle(poolFor(state.cats).filter(s => !state.used.includes(s.id)));
+  if (!pool.length){ t.step = 'error'; t.err = 'empty'; render(); return; }
+  if (state.silent){
+    const s = pool[0]; state.used.push(s.id);
+    t.song = { id: s.id, a: s.a, t: s.t, y: s.y, preview: null, art: null };
+    t.step = 'listen'; save(); render(); return;
+  }
+  let tries = 0;
+  for (const s of pool){
+    if (seq !== loadSeq) return;
+    if (tries++ >= 15) break;
+    let info;
+    try { info = await resolveSong(s); }
+    catch (e){
+      if (seq !== loadSeq) return;
+      t.step = 'error'; t.err = 'network'; save(); render(); return;
+    }
+    if (seq !== loadSeq) return;
+    state.used.push(s.id);
+    if (!info){ toast(`Brak fragmentu „${s.t}” – zastępuję innym utworem`); continue; }
+    t.song = { id: s.id, a: s.a, t: s.t, y: info.y, preview: info.preview, art: info.art };
+    t.step = 'listen';
+    audioFailGuard = 0;
+    setSrc(t.song.preview);
+    save(); render(); playAudio();
+    return;
+  }
+  t.step = 'error'; t.err = 'nopreview'; save(); render();
+}
+function choose(i){
+  const t = state.turn;
+  if (t.step === 'listen'){ t.slot = i; render(); }
+  else if (t.step === 'challenge' && t.chActive){
+    if (i === t.slot || t.ch.some(c => c.slot === i)) return;
+    const p = pById(t.chActive);
+    if (!p || p.tokens < 1) return;
+    p.tokens--;
+    t.ch.push({ pid: p.id, slot: i });
+    t.chActive = null;
+    toast(`${p.name} przechwytuje! (−1 żeton)`);
+    save(); render();
+  }
+}
+function confirmAnswer(){
+  const t = state.turn;
+  if (t.slot == null){ toast('Najpierw wybierz miejsce na osi czasu'); return; }
+  t.step = 'challenge'; save(); render();
+}
+function reveal(){
+  const t = state.turn, p = cur(), s = t.song, cards = sorted(p);
+  const r = { placeOk: slotOk(cards, t.slot, s.y), titleOk: false, artistOk: false, yearOk: false, winner: null, bonus: false, chRes: [] };
+  if (!state.silent){ r.titleOk = matchTitle(t.gT, s.t); r.artistOk = matchArtist(t.gA, s.a); }
+  r.yearOk = parseInt(t.gY, 10) === s.y;
+  const need = p.diff === 'o' ? r.placeOk
+    : p.diff === 'p' ? r.placeOk && (state.silent || (r.titleOk && r.artistOk))
+    : r.placeOk && (state.silent || (r.titleOk && r.artistOk)) && r.yearOk;
+  r.ok = need;
+  if (!state.silent && r.titleOk && r.artistOk){ p.tokens++; r.bonus = true; }
+  const card = { id: s.id, a: s.a, t: s.t, y: s.y };
+  if (need){ p.cards.push(card); r.winner = p.id; }
+  t.ch.forEach(c => r.chRes.push({ pid: c.pid, ok: slotOk(cards, c.slot, s.y) }));
+  if (!need){
+    const w = r.chRes.find(c => c.ok);
+    if (w){ pById(w.pid).cards.push(card); r.winner = w.pid; }
+  }
+  t.res = r; t.step = 'reveal'; t.chActive = null;
+  state.flash = r.winner ? { pid: r.winner, id: s.id } : null;
+  save(); render(); flyCard();
+}
+function skipSong(){
+  const p = cur();
+  if (p.tokens < 1) return;
+  p.tokens--; toast(`${p.name} pomija utwór (−1 żeton)`);
+  loadSong();
+}
+function buyCard(){
+  const t = state.turn, p = cur();
+  if (p.tokens < 3 || !t.song) return;
+  p.tokens -= 3;
+  p.cards.push({ id: t.song.id, a: t.song.a, t: t.song.t, y: t.song.y });
+  t.res = { bought: true, ok: true, winner: p.id, chRes: [] };
+  t.step = 'reveal';
+  state.flash = { pid: p.id, id: t.song.id };
+  save(); render(); flyCard();
+}
+function nextTurn(){
+  const w = state.players.find(p => p.cards.length >= state.target);
+  if (w){ state.phase = 'win'; state.winner = w.id; setSrc(null); save(); render(); confetti(); return; }
+  state.cur = (state.cur + 1) % state.players.length;
+  if (state.cur === 0) state.round++;
+  newTurn();
+}
+
+/* ---------- render gry ---------- */
+function timeline(p, o = {}){
+  const cs = sorted(p), ghosts = o.ghosts || [], dis = o.disabled || new Set();
+  const lbl = i => i === 0 ? `przed ${cs[0]?.y ?? ''}` : i === cs.length ? `po ${cs[i - 1].y}` : `między ${cs[i - 1].y} a ${cs[i].y}`;
+  let h = '';
+  for (let i = 0; i <= cs.length; i++){
+    const gs = ghosts.filter(g => g.slot === i);
+    if (o.slots && !gs.length) h += `<button class="slot" data-slot="${i}" ${dis.has(i) ? 'disabled' : ''} aria-label="Umieść ${lbl(i)}">+</button>`;
+    gs.forEach(g => { h += `<div class="card ghost ${g.cls || ''}" data-slot="${i}">${g.icon || '?'}<small>${esc(g.label)}</small></div>`; });
+    if (i < cs.length){
+      const c = cs[i], isNew = state.flash && state.flash.pid === p.id && state.flash.id === c.id;
+      h += `<div class="card ${isNew ? 'new' : ''}" ${isNew ? 'id="newcard"' : ''}><span class="y">${c.y}</span><span class="t">${esc(c.t)}</span><span class="a">${esc(c.a)}</span></div>`;
+    }
+  }
+  return `<div class="tl ${o.slots ? '' : 'locked'}" ${o.id ? `id="${o.id}"` : ''}>${h}</div>`;
+}
+function scoreboard(){
+  return `<aside class="score" aria-label="Punktacja">
+    ${state.players.map((p, i) => `
+    <button class="pl ${i === state.cur && state.phase === 'game' ? 'act' : ''}" data-a="peek" data-pid="${p.id}">
+      <div class="nm"><span>${esc(p.name)}</span><em>${DIFFS[p.diff]}</em></div>
+      <div class="bar"><i style="width:${Math.min(100, p.cards.length / state.target * 100)}%"></i></div>
+      <div class="st"><span>${p.cards.length} / ${state.target} kart</span>${coins(p.tokens)}</div>
+    </button>`).join('')}
+    <div class="muted" style="font-size:14px">Runda ${state.round} · ${poolFor(state.cats).filter(s => !state.used.includes(s.id)).length} utworów w talii${state.silent ? ' · tryb bez dźwięku' : ''}</div>
+  </aside>`;
+}
+function playerBox(t){
+  const s = t.song, rev = t.step === 'reveal';
+  const dragOk = !rev && (t.step === 'listen' || (t.step === 'challenge' && t.chActive));
+  let inner;
+  if (t.step === 'loading') inner = `<div class="info"><div class="q">♪</div><small>Szukam utworu…</small></div>`;
+  else if (rev) inner = `${s.art ? `<img src="${esc(s.art)}" alt="">` : ''}<div class="info"><div class="yr">${s.y}</div><h3>${esc(s.t)}</h3><div>${esc(s.a)}</div></div>`;
+  else if (state.silent) inner = `<div class="info"><div class="q">?</div><h3>${esc(s.t)}</h3><div>${esc(s.a)}</div><small>Tryb bez dźwięku – zgadnij rok</small></div>`;
+  else inner = `<div class="info"><div class="q">?</div><div class="eq"><i></i><i></i><i></i><i></i><i></i></div><small>${dragOk ? 'Przeciągnij mnie na oś czasu' : 'Słuchaj…'}</small></div>`;
+  const ctr = s && s.preview ? `
+    <div class="controls">
+      <button class="pbtn" id="pp" data-a="pp" aria-label="Odtwórz">${ICON.play}</button>
+      <button class="pbtn s" data-a="replay" aria-label="Odtwórz od początku">${ICON.replay}</button>
+      <label class="vol"><span aria-hidden="true">${ICON.vol}</span><input type="range" id="vol" min="0" max="1" step="0.05" value="${audio.volume}" aria-label="Głośność"></label>
+      <div class="prog" id="prog"><i></i></div>
+    </div>` : '';
+  return `<div><div class="mystery ${dragOk ? 'drag' : ''} ${rev ? 'revealed' : ''}" id="mystery">${inner}</div>${ctr}</div>`;
+}
+function renderGame(){
+  const t = state.turn, p = cur();
+  $('#topr').innerHTML = `<button class="btn sm ghost" data-a="rules">Zasady</button><button class="btn sm ghost" data-a="menu">Menu</button>`;
+  let main = '';
+  const head = `<div class="turnh"><div><div class="muted">Tura gracza</div><h1 class="who">${esc(p.name)}</h1></div><div class="row"><span class="badge">${DIFFS[p.diff]}: ${DIFF_INFO[p.diff]}</span>${coins(p.tokens)}</div></div>`;
+  if (t.step === 'error'){
+    const msg = t.err === 'network'
+      ? 'Nie udało się połączyć z iTunes (brak internetu, blokada sieci lub limit zapytań). Spróbuj ponownie za chwilę albo graj w trybie bez dźwięku – wtedy widzicie tytuł i wykonawcę, a zgadujecie rok.'
+      : t.err === 'empty' ? 'W talii skończyły się utwory z wybranych kategorii.' : 'Nie znalazłem dostępnych fragmentów dla kilkunastu kolejnych utworów.';
+    main = `${head}<div class="panel warn"><h2>Problem z muzyką</h2><p>${msg}</p><div class="actions">
+      ${t.err !== 'empty' ? '<button class="btn g" data-a="retry">Spróbuj ponownie</button>' : ''}
+      ${t.err !== 'empty' && !state.silent ? '<button class="btn" data-a="silent">Graj bez dźwięku</button>' : ''}
+      ${t.err === 'empty' ? '<button class="btn p" data-a="endnow">Zakończ grę</button>' : ''}</div></div>`;
+  } else {
+    let side = '';
+    if (t.step === 'loading') side = `<h2>Losuję utwór…</h2><p class="hint">Szukam dostępnego fragmentu w iTunes.</p>`;
+    if (t.step === 'listen'){
+      const needTA = p.diff !== 'o';
+      side = `<h2>Gdzie pasuje ten utwór?</h2>
+        <p class="hint">Kliknij „+” na swojej osi czasu albo przeciągnij kartę z pytajnikiem.</p>
+        ${state.silent ? '' : `<div class="guess">
+          <div><label for="gT">Tytuł ${needTA ? '' : '(opcjonalnie – za żeton)'}</label><input type="text" id="gT" data-g="gT" value="${esc(t.gT)}" autocomplete="off"></div>
+          <div><label for="gA">Wykonawca ${needTA ? '' : '(opcjonalnie – za żeton)'}</label><input type="text" id="gA" data-g="gA" value="${esc(t.gA)}" autocomplete="off"></div>
+        </div>`}
+        ${p.diff === 'e' ? `<div class="guess"><div><label for="gY">Dokładny rok wydania</label><input type="number" id="gY" data-g="gY" inputmode="numeric" min="1900" max="2030" value="${esc(t.gY)}"></div></div>` : ''}
+        <div class="actions">
+          <button class="btn g xl" data-a="confirm" ${t.slot == null ? 'disabled' : ''}>Zatwierdź</button>
+          <button class="btn" data-a="skip" ${p.tokens < 1 ? 'disabled' : ''}>Pomiń utwór · 1 żeton</button>
+          <button class="btn" data-a="buy" ${p.tokens < 3 ? 'disabled' : ''}>Kup kartę · 3 żetony</button>
+        </div>`;
+    }
+    if (t.step === 'challenge'){
+      const others = state.players.filter(x => x.id !== p.id);
+      const chooser = t.chActive && pById(t.chActive);
+      side = `<h2>Czy ktoś przechwytuje?</h2>
+        <p class="hint">${esc(p.name)} zatwierdził(a) odpowiedź. Każdy z pozostałych graczy może za 1 żeton nacisnąć HITSTER i wskazać inne miejsce.</p>
+        ${chooser ? `<div class="chal"><b>${esc(chooser.name)}</b>: wskaż inne miejsce na osi czasu gracza ${esc(p.name)}. <button class="btn sm ghost" data-a="chcancel">Anuluj</button></div>` : `
+        <div class="hitters">${others.map(o => {
+          const did = t.ch.some(c => c.pid === o.id);
+          return `<button class="btn hit" data-a="hit" data-pid="${o.id}" ${o.tokens < 1 || did ? 'disabled' : ''}>HITSTER! ${esc(o.name)} ${did ? '✓' : `(${o.tokens})`}</button>`;
+        }).join('')}</div>`}
+        <div class="actions"><button class="btn p xl" data-a="reveal" ${chooser ? 'disabled' : ''}>Odkryj kartę</button></div>`;
+    }
+    if (t.step === 'reveal'){
+      const r = t.res, s = t.song;
+      const win = r.winner && pById(r.winner);
+      const list = [];
+      if (r.bought) list.push(`${esc(p.name)} kupuje kartę za 3 żetony.`);
+      else {
+        list.push(`Miejsce na osi czasu: ${r.placeOk ? '<b style="color:var(--green)">dobrze</b>' : '<b style="color:var(--red)">źle</b>'}`);
+        if (!state.silent && (p.diff !== 'o' || t.gT || t.gA)) list.push(`Tytuł: ${r.titleOk ? 'dobrze' : 'źle'}${t.gT ? ` („${esc(t.gT)}”)` : ''} · Wykonawca: ${r.artistOk ? 'dobrze' : 'źle'}${t.gA ? ` („${esc(t.gA)}”)` : ''}`);
+        if (p.diff === 'e') list.push(`Rok: ${r.yearOk ? 'dobrze' : 'źle'}${t.gY ? ` (podano ${esc(t.gY)})` : ''}`);
+        if (r.bonus) list.push(`<b style="color:var(--gold)">+1 żeton</b> za tytuł i wykonawcę!`);
+        r.chRes.forEach(c => list.push(`HITSTER ${esc(pById(c.pid).name)}: ${c.ok ? 'trafione miejsce' : 'pudło'} (żeton zużyty)`));
+      }
+      const last = state.players.find(x => x.cards.length >= state.target);
+      side = `<h2>${win ? `${esc(win.name)} zdobywa kartę!` : 'Karta odpada'}</h2>
+        <div class="result ${win ? 'ok' : 'bad'}"><b>${esc(s.t)}</b> – ${esc(s.a)} (${s.y})<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>
+        <div class="actions"><button class="btn g xl" data-a="next">${last ? 'Ogłoś zwycięzcę' : 'Następna tura'}</button></div>`;
+    }
+    const ghosts = [];
+    if (t.slot != null) ghosts.push({ slot: t.slot, label: p.name, cls: t.step === 'reveal' ? '' : '', icon: t.step === 'reveal' ? (t.res.placeOk ? '✓' : '✗') : '?' });
+    t.ch.forEach(c => ghosts.push({ slot: c.slot, label: pById(c.pid).name, cls: 'ch', icon: t.step === 'reveal' ? (t.res.chRes.find(x => x.pid === c.pid)?.ok ? '✓' : '✗') : '!' }));
+    if (t.step === 'reveal' && t.res.bought) ghosts.length = 0;
+    const slots = (t.step === 'listen') || (t.step === 'challenge' && !!t.chActive);
+    const dis = new Set(t.step === 'challenge' ? [t.slot, ...t.ch.map(c => c.slot)] : []);
+    // po odkryciu pokazujemy oś gracza aktywnego bez kart-duchów, jeśli karta już na niej leży
+    const showGhosts = !(t.step === 'reveal' && t.res.winner === p.id);
+    main = `${head}<div class="stage">${playerBox(t)}<div>${side}</div></div>
+      <h3 style="margin:6px 0 8px">Oś czasu: ${esc(p.name)}</h3>
+      ${timeline(p, { slots, ghosts: showGhosts ? ghosts : [], disabled: dis, id: 'tl-main' })}
+      <div class="others">${state.players.filter(x => x.id !== p.id).map(x => `<details ${state.flash && state.flash.pid === x.id ? 'open' : ''} id="d-${x.id}"><summary>Oś czasu: ${esc(x.name)} · ${x.cards.length} kart</summary>${timeline(x)}</details>`).join('')}</div>`;
+  }
+  app.innerHTML = `<div class="game"><section>${main}</section>${scoreboard()}</div>`;
+  playUI();
+}
+function renderWin(){
+  const w = pById(state.winner);
+  $('#topr').innerHTML = '';
+  const ranking = state.players.slice().sort((a, b) => b.cards.length - a.cards.length || b.tokens - a.tokens);
+  app.innerHTML = `<section class="win">
+    <div class="muted">Zwycięzca</div>
+    <h1 class="who">${esc(w.name)}</h1>
+    <p class="muted">${w.cards.length} kart na osi czasu po ${state.round} rundach</p>
+    ${timeline(w)}
+    <table><thead><tr><th>Miejsce</th><th>Gracz</th><th>Karty</th><th>Żetony</th></tr></thead><tbody>
+    ${ranking.map((p, i) => `<tr><td>${i + 1}.</td><td>${esc(p.name)}</td><td>${p.cards.length}</td><td>${p.tokens}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="row" style="justify-content:center"><button class="btn g xl" data-a="again">Zagraj ponownie</button><button class="btn xl" data-a="newsetup">Nowa konfiguracja</button></div>
+  </section>`;
+}
+function render(){
+  if (!state || state.phase === 'setup') renderSetup();
+  else if (state.phase === 'win') renderWin();
+  else renderGame();
+}
+
+/* ---------- animacje ---------- */
+function flyCard(){
+  const target = $('#newcard'), from = $('#mystery');
+  if (!target || !from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const det = target.closest('details'); if (det) det.open = true;
+  const a = from.getBoundingClientRect(), b = target.getBoundingClientRect();
+  const f = document.createElement('div'); f.className = 'floater'; f.textContent = state.turn.song.y;
+  document.body.appendChild(f);
+  f.animate([
+    { left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px', transform: 'translate(-50%,-50%) scale(1.2) rotate(-8deg)', opacity: 1 },
+    { left: b.left + b.width / 2 + 'px', top: b.top + b.height / 2 + 'px', transform: 'translate(-50%,-50%) scale(.6) rotate(0)', opacity: .2 }
+  ], { duration: 750, easing: 'cubic-bezier(.5,0,.3,1)' }).onfinish = () => f.remove();
+}
+function confetti(){
+  const cv = $('#confetti'), ctx = cv.getContext('2d');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const dpr = devicePixelRatio || 1;
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; ctx.scale(dpr, dpr);
+  const cols = ['#39ff88', '#a855f7', '#ff3cac', '#ffd23f', '#ffffff'];
+  const ps = Array.from({ length: 220 }, () => ({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6.3, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 6, h: 8 + Math.random() * 10, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const end = performance.now() + 6000;
+  (function frame(now){
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .03; p.r += p.vr; if (p.y > innerHeight + 20 && now < end - 1500){ p.y = -20; p.vy = 2 + Math.random() * 3; }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r))); ctx.restore(); });
+    if (now < end) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  })(performance.now());
+}
+
+/* ---------- przeciąganie karty (mysz + dotyk) ---------- */
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const m = e.target.closest('#mystery.drag');
+  if (!m || e.button > 0) return;
+  e.preventDefault();
+  const f = document.createElement('div'); f.className = 'floater'; f.textContent = '?';
+  f.style.left = e.clientX + 'px'; f.style.top = e.clientY + 'px';
+  document.body.appendChild(f);
+  drag = { f, over: null };
+});
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  drag.f.style.left = e.clientX + 'px'; drag.f.style.top = e.clientY + 'px';
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const s = el && el.closest('#tl-main .slot:not(:disabled), #tl-main .ghost:not(.ch)');
+  if (drag.over && drag.over !== s) drag.over.classList.remove('over');
+  if (s) s.classList.add('over');
+  drag.over = s;
+});
+const endDrag = e => {
+  if (!drag) return;
+  const d = drag; drag = null; d.f.remove();
+  if (d.over && e.type === 'pointerup') choose(+d.over.dataset.slot);
+};
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+/* ---------- zdarzenia ---------- */
+document.addEventListener('click', e => {
+  const slot = e.target.closest('.slot[data-slot]');
+  if (slot && !slot.disabled){ choose(+slot.dataset.slot); return; }
+  const b = e.target.closest('[data-a]'); if (!b) { if (e.target.id === 'modal') closeModal(); return; }
+  const a = b.dataset.a, d = setupDraft;
+  switch (a){
+    case 'diff': d.players[+b.dataset.i].d = b.dataset.v; renderSetup(); break;
+    case 'delp': d.players.splice(+b.dataset.i, 1); renderSetup(); break;
+    case 'addp': if (d.players.length < 10){ d.players.push({ n: `Gracz ${d.players.length + 1}`, d: 'o' }); renderSetup(); $(`#pn${d.players.length - 1}`)?.select(); } break;
+    case 'target': d.target = +b.dataset.v; renderSetup(); break;
+    case 'cat': {
+      const v = b.dataset.v;
+      if (v === 'all') d.cats = ['all'];
+      else { d.cats = d.cats.filter(c => c !== 'all'); d.cats = d.cats.includes(v) ? d.cats.filter(c => c !== v) : [...d.cats, v]; if (!d.cats.length) d.cats = ['all']; }
+      renderSetup(); break;
+    }
+    case 'start': startGame(); break;
+    case 'resume': {
+      state = store.get(KEY); if (!state) return render();
+      resumeState(); break;
+    }
+    case 'drop': store.del(KEY); renderSetup(); break;
+    case 'rules': modal(RULES); break;
+    case 'close': closeModal(); break;
+    case 'menu': audio.pause(); save(); state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render(); toast('Gra zapisana – możesz ją wznowić'); break;
+    case 'pp': audio.paused ? playAudio() : audio.pause(); break;
+    case 'replay': audio.currentTime = 0; playAudio(); break;
+    case 'confirm': confirmAnswer(); break;
+    case 'skip': skipSong(); break;
+    case 'buy': buyCard(); break;
+    case 'hit': { const o = pById(b.dataset.pid); if (o && o.tokens > 0){ state.turn.chActive = o.id; render(); } break; }
+    case 'chcancel': state.turn.chActive = null; render(); break;
+    case 'reveal': reveal(); break;
+    case 'next': nextTurn(); break;
+    case 'retry': loadSong(); break;
+    case 'silent': state.silent = true; toast('Tryb bez dźwięku: tytuł i wykonawca są widoczne, zgadujecie rok'); loadSong(); break;
+    case 'endnow': { const best = state.players.slice().sort((x, y) => y.cards.length - x.cards.length)[0]; state.phase = 'win'; state.winner = best.id; save(); render(); confetti(); break; }
+    case 'peek': { const det = $('#d-' + b.dataset.pid); if (det){ det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else $('#tl-main')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
+    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats }; startGame(); break; }
+    case 'newsetup': store.del(KEY); state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render(); break;
+  }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.pi != null){ setupDraft.players[+el.dataset.pi].n = el.value; }
+  else if (el.dataset.g && state && state.turn){ state.turn[el.dataset.g] = el.value; save(); }
+  else if (el.id === 'vol'){ audio.volume = +el.value; prefs.vol = audio.volume; savePrefs(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.g && state?.turn?.step === 'listen' && state.turn.slot != null) confirmAnswer();
+});
+$('#logo').addEventListener('click', () => {
+  if (state && state.phase === 'game'){ audio.pause(); save(); toast('Gra zapisana – możesz ją wznowić'); }
+  if (state && state.phase === 'win') store.del(KEY);
+  state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render();
+});
+
+function resumeState(){
+  if (state.phase === 'win'){ render(); return; }
+  const t = state.turn;
+  if (!t || !t.song || t.step === 'loading' || t.step === 'error'){ if (!t) state.turn = {}; newTurnKeep(); return; }
+  setSrc(t.song.preview || null);
+  render();
+  if (t.step === 'reveal') state.flash = null;
+}
+function newTurnKeep(){
+  state.turn = { step: 'loading', song: null, slot: null, gT: '', gA: '', gY: '', ch: [], chActive: null, res: null };
+  loadSong();
+}
+
+document.addEventListener('error', e => { if (e.target && e.target.tagName === 'IMG') e.target.remove(); }, true);
+
+/* ---------- start ---------- */
+function boot(data){
+  if (data && data.players && data.phase){ state = data; resumeState(); }
+  else render();
+}
+window.HitsterPL = { audio, matchTitle, matchArtist, pickTrack, titleForms, artistForms, SONGS, get state(){ return state; } };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+}

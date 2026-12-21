@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hitster PL – muzyczna oś czasu</title>
+<meta name="claude:search" content="Polska imprezowa gra muzyczna w stylu osi czasu: gracze słuchają fragmentów piosenek i układają je według roku wydania. Od 2 do 10 graczy, poziomy Original, Pro i Expert, żetony, przechwytywanie kart przyciskiem HITSTER. Ciemny wygląd z neonową zielenią i fioletem.">
+<meta name="theme-color" content="#0a0a12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button class="logo" id="logo" title="Menu główne">HITSTER<span>PL</span></button>
+  <div class="topr" id="topr"></div>
+</header>
+<main id="app"><p class="loading">Ładowanie gry…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" class="modal" hidden></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script src="songs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
