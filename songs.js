@@ -451,8 +451,8 @@ Budka Suflera|Jolka, Jolka pamiętasz|1982|lr
 Lady Pank|Mniej niż zero|1983|lr
 Maanam|Kocham cię, kochanie moje|1983|lr
 Kombi|Słodkiego miłego życia|1984|lp
-Lady Pank|Zawsze tam gdzie ty|1988|lr
-Wilki|Baśka|1992|lr
+Lady Pank|Zawsze tam gdzie ty|1990|lr
+Wilki|Baśka|2002|lr
 Hey|Teksański|1993|lr
 Edyta Górniak|To nie ja!|1994|lp
 Varius Manx|Orła cień|1994|lp
@@ -480,10 +480,10 @@ Blanka|Solo|2023|lp
 Luna|The Tower|2024|lp
 Justyna Steczkowska|GAJA|2025|lp
 Boys|Jesteś szalona|1997|ld
-Akcent|Przez twe oczy zielone|2015|ld
+Akcent|Przez twe oczy zielone|2014|ld
 Weekend|Ona tańczy dla mnie|2012|ld
 Sławomir|Miłość w Zakopanem|2017|ld
-Masters|Żono moja|2017|ld
+Masters|Żono moja|2008|ld
 The Beatles|She Loves You|1963|pr
 The Beatles|I Want to Hold Your Hand|1963|pr
 The Beatles|Twist and Shout|1963|pr
@@ -925,7 +925,7 @@ Marek Grechuta & Anawa|Korowód|1971|lp
 Anna Jantar|Nic nie może przecież wiecznie trwać|1980|lp
 Maanam|Krakowski spleen|1983|lr
 Lady Pank|Kryzysowa narzeczona|1983|lr
-Kult|Arahja|1987|lr
+Kult|Arahja|1988|lr
 Kult|Polska|1987|lr
 Wilki|Son of the Blue Sky|1992|lr
 Elektryczne Gitary|Dzieci wybiegły|1992|lr
@@ -938,7 +938,7 @@ Blue Café|Love Song|2004|lp
 Brodka|Granda|2010|lp
 Donatan & Cleo|My Słowianie|2013|lh
 Dawid Podsiadło|W dobrą stronę|2013|lp
-Dawid Podsiadło|Trójkąty i kwadraty|2015|lp
+Dawid Podsiadło|Trójkąty i kwadraty|2013|lp
 Margaret|Cool Me Down|2016|lp
 Kasia Moś|Flashlight|2017|lp
 Dawid Podsiadło|Nie ma fal|2018|lp
@@ -950,4 +950,93 @@ Tulia|Fire of Love (Pali się)|2019|lp
 Viki Gabor|Superhero|2019|lp
 Męskie Granie Orkiestra 2021|I ciebie też, bardzo|2021|lp
 Ochman|River|2022|lp
+Czerwone Gitary|Nie zadzieraj nosa|1966|lp
+Czerwone Gitary|Biały krzyż|1968|lp
+Czerwone Gitary|Anna Maria|1968|lp
+Skaldowie|Wszystko mi mówi, że mnie ktoś pokochał|1968|lp
+Skaldowie|Prześliczna wiolonczelistka|1969|lp
+Trubadurzy|Kasia|1968|lp
+Karin Stanek|Jimmy Joe|1962|lp
+Czesław Niemen|Sen o Warszawie|1966|lr
+Maryla Rodowicz|Wsiąść do pociągu byle jakiego|1978|lp
+Maryla Rodowicz|Niech żyje bal|1984|lp
+Maryla Rodowicz|Jadą wozy kolorowe|1970|lp
+Anna Jantar|Radość najpiękniejszych lat|1977|lp
+Krzysztof Krawczyk|Bo jesteś Ty|2002|lp
+Zbigniew Wodecki|Zacznij od Bacha|1978|lp
+Wojciech Gąssowski|Gdzie się podziały tamte prywatki|1989|lp
+Marek Grechuta & Anawa|Dni, których nie znamy|1971|lp
+Budka Suflera|Jest taki samotny dom|1975|lr
+Budka Suflera|Bal wszystkich świętych|2000|lr
+Perfect|Nie płacz Ewka|1981|lr
+Perfect|Chcemy być sobą|1981|lr
+Perfect|Autobiografia|1982|lr
+Perfect|Niepokonani|1997|lr
+Republika|Biała flaga|1982|lr
+Republika|Telefony|1982|lr
+Lady Pank|Tańcz głupia, tańcz|1982|lr
+Lady Pank|Stacja Warszawa|2004|lr
+Maanam|Boskie Buenos|1980|lr
+Maanam|Cykady na Cykladach|1981|lr
+Lombard|Przeżyj to sam|1982|lr
+Kombi|Black and White|1985|lp
+Bajm|Co mi Panie dasz|1983|lp
+Bajm|Biała armia|1989|lp
+Dżem|Wehikuł czasu|1989|lr
+Dżem|List do M.|1991|lr
+Big Cyc|Berlin Zachodni|1990|lr
+T.Love|King|1992|lr
+Andrzej Zaucha|Byłaś serca biciem|1989|lp
+Ryszard Rynkowski|Jedzie pociąg z daleka|1993|lp
+Hey|Zazdrość|1993|lr
+Hey|Moja i twoja nadzieja|1993|lr
+Edyta Górniak|Jestem kobietą|1994|lp
+Varius Manx|Zanim zrozumiesz|1994|lp
+Golden Life|24.11.94|1995|lr
+Natalia Kukulska|Im więcej ciebie, tym mniej|1997|lp
+Edyta Bartosiewicz|Skłamałam|1997|lr
+Kayah|Supermenka|1997|lp
+Golec uOrkiestra|Ściernisco|2000|lp
+Ich Troje|Powiedz|2001|lp
+Kasia Kowalska|Antidotum|2002|lp
+Virgin|Dżaga|2004|lp
+Coma|Spadam|2004|lr
+Happysad|Zanim pójdę|2004|lr
+Kombii|Pokolenie|2004|lp
+Andrzej Piaseczny|Z głębi duszy|2005|lp
+Ania Dąbrowska|Trudno mi się przyznać|2006|lp
+Feel|No pokaż na co cię stać|2007|lp
+Doda|Nie daj się|2008|lp
+Mrozu|Miliony monet|2009|lp
+Ewa Farna|Ewakuacja|2010|lp
+Zakopower|Boso|2011|lp
+Kamil Bednarek|Cisza|2012|lp
+Sylwia Grzeszczak|Księżniczka|2013|lp
+Organek|Głupi ja|2014|lr
+Kortez|Od dawna już wiem|2015|lp
+Krzysztof Zalewski|Miłość miłość|2016|lp
+Kwiat Jabłoni|Wodymidaj|2019|lp
+Ralph Kaminski|Kosmiczne energie|2019|lp
+sanah|Melodia|2020|lp
+sanah & Dawid Podsiadło|Ostatnia nadzieja|2022|lp
+Kaliber 44|Plus i minus|1996|lh
+O.S.T.R.|Tabasko|2002|lh
+Pezet/Noon|Ukryty w mieście krzyk|2002|lh
+Sokół feat. Pono|W aucie|2007|lh
+Taco Hemingway|Deszcz na betonie|2016|lh
+Taconafide|Tamagotchi|2018|lh
+Bedoes & Kubi Producent|Kwiat polskiej młodzieży|2018|lh
+Top One|Biały miś|1990|ld
+Marlena Drozdowska & Marek Kondrat|Mydełko Fa|1991|ld
+Akcent|Życie to są chwile|1994|ld
+Akcent|Mała figlarka|1994|ld
+Shazza|Bierz co chcesz|1995|ld
+Skaner|Lato w Kołobrzegu|1998|ld
+Boys|Ostatni dzień, ostatnia noc|1999|ld
+Andre|Ale ale Aleksandra|2013|ld
+Czadoman|Ruda tańczy jak szalona|2014|ld
+Sławomir|Megiera|2015|ld
+Exaited|Dziś ci to powiem|2016|ld
+Skolim|Wyglądasz idealnie|2022|ld
+Łobuzy feat. Zenon Martyniuk|Mandacik|2025|ld
 `;
