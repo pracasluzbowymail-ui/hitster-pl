@@ -226,7 +226,7 @@ let audioFailGuard = 0;
 audio.addEventListener('timeupdate', () => { const b = $('#prog i'); if (b) b.style.width = Math.min(100, audio.currentTime / (audio.duration || 30) * 100) + '%'; });
 ['play', 'pause', 'ended'].forEach(ev => audio.addEventListener(ev, playUI));
 audio.addEventListener('error', () => {
-  if (!state || !state.turn || !audio.getAttribute('src')) return;
+  if (!state || !state.turn || !audio.getAttribute('src') || net.role === 'client') return;
   const t = state.turn;
   if (t.step === 'listen' && t.song && t.song.preview && audio.src === t.song.preview && audioFailGuard < 5){
     audioFailGuard++;
@@ -239,7 +239,10 @@ function setSrc(url){
   if (!url){ audio.pause(); audio.removeAttribute('src'); audio.load(); return; }
   if (audio.src !== url){ audio.src = url; audio.load(); }
 }
-function playAudio(){ if (!audio.getAttribute('src')) return; audio.play().catch(e => { window.__playErr = String(e); }); }
+function playAudio(){ if (!audio.getAttribute('src')) return; audio.play().catch(e => { window.__playErr = String(e); if (net.role === 'client' && e && e.name === 'NotAllowedError') toast('Dotknij ▶, żeby słuchać na telefonie'); }); }
+// telefony pozwalają włączyć dźwięk dopiero po dotknięciu – „odblokowujemy” odtwarzacz przy pierwszym kliknięciu
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlockAudio(){ if (audio.getAttribute('src')) return; audio.src = SILENT; audio.play().then(() => { if (audio.src === SILENT){ audio.pause(); audio.removeAttribute('src'); } }, () => {}); }
 function playUI(){
   const b = $('#pp'); if (!b) return;
   const on = !audio.paused && !audio.ended;
@@ -346,7 +349,13 @@ function renderSetup(){
           <button data-a="multi" data-v="0" class="${d.multi ? '' : 'on'}" aria-pressed="${!d.multi}">Na jednym urządzeniu</button>
           <button data-a="multi" data-v="1" class="${d.multi ? 'on' : ''}" aria-pressed="${!!d.multi}">Każdy na swoim telefonie</button>
         </div>
-        ${d.multi ? '<p class="muted" style="margin:8px 0 0">To urządzenie będzie ekranem gry i odtworzy muzykę – podłącz je do głośnika lub telewizora. Gracze dołączą kodem pokoju lub kodem QR.</p>' : ''}
+        ${d.multi ? `<p class="muted" style="margin:8px 0 0">To urządzenie będzie ekranem gry i odtworzy muzykę – podłącz je do głośnika lub telewizora. Gracze dołączą kodem pokoju lub kodem QR.</p>
+        <span class="lab" style="margin-top:14px">Muzyka</span>
+        <div class="seg" role="group" aria-label="Gdzie gra muzyka">
+          <button data-a="phaudio" data-v="0" class="${d.phoneAudio ? '' : 'on'}" aria-pressed="${!d.phoneAudio}">Tylko na tym urządzeniu</button>
+          <button data-a="phaudio" data-v="1" class="${d.phoneAudio ? 'on' : ''}" aria-pressed="${!!d.phoneAudio}">Także na telefonach</button>
+        </div>
+        ${d.phoneAudio ? '<p class="muted" style="margin:8px 0 0">Każdy telefon odtworzy fragment u siebie (przydaje się, gdy gracze są w różnych miejscach). Telefon może poprosić o dotknięcie „Odtwórz”.</p>' : ''}` : ''}
       </div>
       <button class="btn g xl" data-a="start" ${pool.length < d.players.length + 3 ? 'disabled' : ''}>Zaczynamy</button>
     </section>
@@ -359,7 +368,7 @@ function renderSetup(){
 }
 function startGame(){
   const d = setupDraft;
-  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); prefs.strict = d.strict !== false; prefs.multi = !!d.multi; savePrefs();
+  prefs.players = d.players.map(p => ({ n: p.n.trim() || 'Gracz', d: p.d })); prefs.target = d.target; prefs.cats = d.cats.slice(); prefs.strict = d.strict !== false; prefs.multi = !!d.multi; prefs.phoneAudio = !!d.phoneAudio; savePrefs();
   const pool = shuffle(poolFor(d.cats));
   const used = [];
   const players = d.players.map((p, i) => {
@@ -368,7 +377,7 @@ function startGame(){
   });
   const keep = d.multi && net.role === 'host' && net.mq && state ? { room: net.room, devices: state.devices } : null;
   if (!keep) netStop();
-  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, multi: !!d.multi, turn: null, flash: null };
+  state = { v: 1, phase: 'game', target: d.target, cats: d.cats.slice(), players, used, cur: 0, round: 1, silent: false, strict: d.strict !== false, multi: !!d.multi, phoneAudio: !!(d.multi && d.phoneAudio), turn: null, flash: null };
   if (d.multi && !keep){ state.phase = 'lobby'; hostStart(newCode()); render(); return; }
   newTurn();
   if (keep){ state.room = keep.room; state.devices = keep.devices; save(); render(); }
@@ -570,7 +579,7 @@ function playerBox(t){
       <label class="vol"><span aria-hidden="true">${ICON.vol}</span><input type="range" id="vol" min="0" max="1" step="0.05" value="${audio.volume}" aria-label="Głośność"></label>
       <div class="prog" id="prog"><i></i></div>
     </div>` : '';
-  const note = net.role === 'client' && !rev && t.step !== 'loading' ? '<p class="muted" style="font-size:14px;margin:10px 0 0">Muzyka gra na ekranie gospodarza.</p>' : '';
+  const note = net.role === 'client' && !rev && t.step !== 'loading' && !(s && s.preview) ? '<p class="muted" style="font-size:14px;margin:10px 0 0">Muzyka gra na ekranie gospodarza.</p>' : '';
   return `<div><div class="mystery ${dragOk ? 'drag' : ''} ${rev ? 'revealed' : ''}" id="mystery">${inner}</div>${ctr}${note}</div>`;
 }
 function renderGame(){
@@ -758,10 +767,11 @@ document.addEventListener('click', e => {
     case 'strict': d.strict = b.dataset.v === '1'; renderSetup(); break;
     case 'accept': act('accept', { v: b.dataset.v }); break;
     case 'multi': d.multi = b.dataset.v === '1'; renderSetup(); break;
+    case 'phaudio': d.phoneAudio = b.dataset.v === '1'; renderSetup(); break;
     case 'invite': inviteModal(); break;
     case 'begin': if (state && state.phase === 'lobby' && net.role !== 'client'){ state.phase = 'game'; closeModal(); newTurn(); } break;
     case 'copylink': navigator.clipboard.writeText(roomLink()).then(() => toast('Skopiowano link'), () => {}); break;
-    case 'claim': if (net.mq) net.mq.pub(topicHost(net.room), { type: 'claim', pid: b.dataset.pid, from: net.cid }); break;
+    case 'claim': unlockAudio(); if (net.mq) net.mq.pub(topicHost(net.room), { type: 'claim', pid: b.dataset.pid, from: net.cid }); break;
     case 'leave': leaveRoom(); break;
     case 'cat': {
       const v = b.dataset.v;
@@ -797,7 +807,7 @@ document.addEventListener('click', e => {
     case 'silent': state.silent = true; toast('Tryb bez dźwięku: tytuł i wykonawca są widoczne, zgadujecie rok'); loadSong(); break;
     case 'endnow': { const best = state.players.slice().sort((x, y) => y.cards.length - x.cards.length)[0]; state.phase = 'win'; state.winner = best.id; save(); render(); confetti(); break; }
     case 'peek': { const det = $('#d-' + b.dataset.pid); if (det){ det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'center' }); } else $('#tl-main')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
-    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats, strict: state.strict !== false, multi: !!state.multi }; startGame(); break; }
+    case 'again': { store.del(KEY); setupDraft = { players: state.players.map(p => ({ n: p.name, d: p.diff })), target: state.target, cats: state.cats, strict: state.strict !== false, multi: !!state.multi, phoneAudio: !!state.phoneAudio }; startGame(); break; }
     case 'newsetup': store.del(KEY); netStop(); state = null; setupDraft = JSON.parse(JSON.stringify(prefs)); render(); break;
   }
 });
@@ -1059,6 +1069,7 @@ function snapshot(pid){
     const so = t.song;
     if (t.step === 'reveal') t.song = { id: so.id, a: so.a, t: so.t, y: so.y, art: so.art };
     else t.song = state.silent ? { id: 'x', a: so.a, t: so.t } : { id: 'x' };
+    if (state.phoneAudio && so.preview) t.song.preview = so.preview;
   }
   if (t && t.step !== 'reveal' && s.multi){
     if (pid !== cur().id){ t.slot = null; t.gT = t.gA = t.gY = ''; }
@@ -1190,6 +1201,9 @@ function clientMsg(m){
   else if (m.type === 'assigned'){ net.me = m.pid; net.lobby = null; }
   else if (m.type === 'state'){
     const prev = state; state = m.s;
+    const pv = state.phase === 'game' && state.phoneAudio && state.turn && state.turn.song && state.turn.song.preview;
+    if (pv){ if (audio.src !== pv){ setSrc(pv); playAudio(); } }
+    else if (audio.getAttribute('src')) setSrc(null);
     if (!state.turn || state.turn.step !== 'challenge' || state.turn.ch.some(c => c.pid === net.me)) net.hitting = null;
     render();
     if (prev && prev.turn && state.turn && prev.turn.step !== 'reveal' && state.turn.step === 'reveal' && state.flash) flyCard();
@@ -1202,7 +1216,7 @@ function clientMsg(m){
 }
 function leaveRoom(silent){
   if (net.role === 'client' && !silent && !confirm('Wyjść z pokoju? Możesz wrócić, wpisując ten sam kod.')) return;
-  store.del(JOIN);
+  store.del(JOIN); setSrc(null);
   netStop();
   state = null;
   history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).get('mqtt') ? '?mqtt=' + encodeURIComponent(new URLSearchParams(location.search).get('mqtt')) : ''));
