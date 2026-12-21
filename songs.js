@@ -476,9 +476,9 @@ Quebonafide|BUBBLETEA (feat. Daria Zawiałow)|2020|lh
 Kwiat Jabłoni|Dziś późno pójdę spać|2018|lp
 sanah|Szampan|2020|lp
 Young Leosia|Szklanki|2021|lh
-Blanka|Solo|2023|lp
+Blanka|Solo|2022|lp
 Luna|The Tower|2024|lp
-Justyna Steczkowska|GAJA|2025|lp
+Justyna Steczkowska|GAJA|2024|lp
 Boys|Jesteś szalona|1997|ld
 Akcent|Przez twe oczy zielone|2014|ld
 Weekend|Ona tańczy dla mnie|2012|ld
@@ -573,7 +573,7 @@ Baccara|Yes Sir, I Can Boogie|1977|p
 Dschinghis Khan|Dschinghis Khan|1979|p
 Joe Dassin|L'été indien|1975|p
 Mungo Jerry|In the Summertime|1970|p
-Middle of the Road|Chirpy Chirpy Cheep Cheep|1971|p
+Middle of the Road|Chirpy Chirpy Cheep Cheep|1970|p
 Bruce Springsteen|Born to Run|1975|r
 Bill Conti|Gonna Fly Now|1976|f
 John Travolta & Olivia Newton-John|Summer Nights|1978|pf
