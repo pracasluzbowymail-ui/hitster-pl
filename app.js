@@ -844,6 +844,11 @@ $('#logo').addEventListener('click', () => {
 });
 
 function resumeState(){
+  // zapisana gra mogła powstać przed poprawką roku w bazie – karty bierzemy z aktualnej bazy
+  const byId = new Map(SONGS.map(x => [x.id, x]));
+  (state.players || []).forEach(p => p.cards.forEach(c => { const x = byId.get(c.id); if (x){ c.y = x.y; c.a = x.a; c.t = x.t; } }));
+  const ts = state.turn && state.turn.song, tx = ts && byId.get(ts.id);
+  if (tx) ts.y = tx.y;
   if (state.phase === 'lobby'){ hostStart(state.room || newCode()); render(); return; }
   if (state.multi && state.room && state.phase === 'game') hostStart(state.room);
   if (state.phase === 'win'){ render(); return; }
