@@ -50,8 +50,8 @@ main{max-width:1400px;margin:0 auto;padding:clamp(14px,3vw,32px)}
 .plist{display:grid;gap:10px}
 .prow{display:grid;grid-template-columns:34px minmax(0,1fr) auto 44px;grid-template-areas:'n i s d';gap:8px;align-items:center}.prow .n{grid-area:n}.prow input{grid-area:i}.prow .seg{grid-area:s}.prow .icon{grid-area:d}
 .prow .n{font-family:Unbounded;color:var(--green);text-align:center}
-input[type=text],input[type=number],select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#0e0e1a;padding:10px 12px;font-size:16px;width:100%}
-input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--green);outline:none;box-shadow:0 0 0 3px rgba(57,255,136,.2)}
+input[type=text],input[type=search],input[type=number],select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#0e0e1a;padding:10px 12px;font-size:16px;width:100%}
+input[type=text]:focus,input[type=search]:focus,input[type=number]:focus,select:focus{border-color:var(--green);outline:none;box-shadow:0 0 0 3px rgba(57,255,136,.2)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0e0e1a}
 .seg button{border:0;background:none;padding:0 12px;min-height:46px;font-weight:600;font-size:14px;color:var(--mute)}
 .seg button.on{background:var(--purple);color:#fff}
@@ -209,3 +209,28 @@ input[type=range]{accent-color:var(--green);width:100%;height:32px}
   .tl .slot{width:100%;min-height:40px;margin:4px 0;font-size:20px}
   .tl .slot:hover:not(:disabled),.tl .slot.over{width:100%;min-height:56px}
 }
+/* ---------- edytor bazy ---------- */
+.editor{max-width:980px;margin:0 auto}
+.edhead{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
+.edhead h1{margin:0}
+.edtools{margin:14px 0 6px;gap:12px;align-items:stretch}
+.edtools input{flex:1;min-width:220px}
+.edlist{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.edrow{width:100%;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
+.edrow:hover,.edrow:focus-visible{border-color:var(--green)}
+.edrow .yr{font-family:Unbounded,system-ui,sans-serif;color:var(--green);font-size:18px}
+.edrow span{min-width:0}
+.edrow span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edrow small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.edrow .tg{font-size:12px;color:var(--mute);text-align:right}
+.edrow em{font-style:normal;color:var(--gold);margin-left:4px}
+.edform{display:grid;gap:12px;margin-top:12px}
+.edform label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.edtags{display:flex;flex-wrap:wrap;gap:8px 16px}
+.edtags .chk{display:flex;gap:6px;align-items:center;font-weight:500}
+.edtags input{width:20px;height:20px;accent-color:var(--green)}
+.edmore{margin-top:18px}
+.edmore summary{cursor:pointer;font-weight:600}
+.edmore .row{gap:8px;flex-wrap:wrap}
+.linkbtn{background:none;border:0;padding:0 0 0 6px;color:var(--gold);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer}
+@media(max-width:640px){.edrow{grid-template-columns:52px minmax(0,1fr)}.edrow .tg{grid-column:2;text-align:left}}

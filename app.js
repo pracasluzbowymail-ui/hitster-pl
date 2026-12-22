@@ -18,10 +18,12 @@ const DIFF_INFO = {
 };
 
 /* ---------- baza utworów ---------- */
-const SONGS = window.SONGS_RAW.trim().split('\n').map(line => {
-  const [a, t, y, tags] = line.split('|');
-  return { id: base(a + '-' + t).replace(/[^a-z0-9]+/g, '-'), a, t, y: +y, tags: tags || '', l: (tags || '').includes('l') };
-});
+const mkSong = (a, t, y, tags, id) => ({ id: id || base(a + '-' + t).replace(/[^a-z0-9]+/g, '-'), a, t, y: +y, tags: tags || '', l: (tags || '').includes('l') });
+const ORIG = window.SONGS_RAW.trim().split('\n').map(line => { const [a, t, y, tags] = line.split('|'); return mkSong(a, t, y, tags); });
+const ORIG_BY_ID = new Map(ORIG.map(s => [s.id, s]));
+const EDK = 'hitsterpl.edits.v1';
+let edits = Object.assign({ mod: {}, del: [], add: [] }, store.get(EDK) || {});
+const SONGS = [];
 const decade = (from, to) => s => s.y >= from && s.y <= to;
 const CATS = [
   { id: 'all', n: 'Wszystkie kategorie' },
@@ -369,6 +371,10 @@ function renderSetup(){
       <button class="btn g xl" data-a="start" ${pool.length < d.players.length + 3 ? 'disabled' : ''}>Zaczynamy</button>
     </section>
   </div>
+  <section class="panel joinbox edbox">
+    <div><h2>Baza utworów</h2><p class="muted" style="margin:6px 0 0">${SONGS.length} utworów${nEdits() ? ` · ${nEdits()} twoich zmian` : ''}. Popraw rok, tytuł albo dodaj własne piosenki.</p></div>
+    <button class="btn" data-ed="open">Edytuj bazę</button>
+  </section>
   <section class="panel joinbox">
     <div><h2>Dołącz do gry znajomego</h2><p class="muted" style="margin:6px 0 0">Wpisz kod pokoju widoczny na ekranie gospodarza.</p></div>
     <form class="row" id="joinform"><input type="text" id="joincode" maxlength="4" placeholder="KOD" autocomplete="off" autocapitalize="characters" aria-label="Kod pokoju"><button class="btn p" type="submit">Dołącz</button></form>
@@ -655,7 +661,7 @@ function renderGame(){
       }
       const last = state.players.find(x => x.cards.length >= state.target);
       side = `<h2>${win ? `${esc(win.name)} zdobywa kartę!` : 'Karta odpada'}</h2>
-        <div class="result ${win ? 'ok' : 'bad'}"><b>${esc(s.t)}</b> – ${esc(s.a)} (${s.y})<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>
+        <div class="result ${win ? 'ok' : 'bad'}"><b>${esc(s.t)}</b> – ${esc(s.a)} (${s.y})${net.role !== 'client' && !r.bought ? ` <button class="linkbtn" data-ed="fix" data-id="${esc(s.id)}">zły rok? popraw</button>` : ''}<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul></div>
         ${!r.bought && !state.silent && ((t.gT && !r.titleOk) || (t.gA && !r.artistOk)) ? `<div class="accept"><p class="hint" style="margin:0 0 8px">Odpowiedź była prawie dobra? Gracze mogą ją uznać – karta i żeton zostaną przyznane od nowa.</p><div class="row">
           ${t.gT && !r.titleOk ? `<button class="btn sm ${r.titleAcc ? '' : 'p'}" data-a="accept" data-v="titleAcc">${r.titleAcc ? 'Cofnij uznanie tytułu' : 'Uznajemy tytuł'}</button>` : ''}
           ${t.gA && !r.artistOk ? `<button class="btn sm ${r.artistAcc ? '' : 'p'}" data-a="accept" data-v="artistAcc">${r.artistAcc ? 'Cofnij uznanie wykonawcy' : 'Uznajemy wykonawcę'}</button>` : ''}
@@ -696,7 +702,8 @@ function renderWin(){
 function render(){
   const ae = document.activeElement;
   const keep = ae && ae.id && /^(gT|gA|gY|joincode|pn\d+)$/.test(ae.id) ? { id: ae.id, v: ae.value, s: ae.selectionStart, e: ae.selectionEnd } : null;
-  if (net.role === 'client' && (!state || !net.me)) renderJoin();
+  if (ed.open && net.role !== 'client') renderEditor();
+  else if (net.role === 'client' && (!state || !net.me)) renderJoin();
   else if (!state || state.phase === 'setup') renderSetup();
   else if (state.phase === 'win') renderWin();
   else if (state.phase === 'lobby') renderLobby();
@@ -1247,7 +1254,155 @@ function renderJoin(){
   app.innerHTML = `<section class="panel joinwait">${body}<div class="actions"><button class="btn" data-a="leave">Anuluj</button></div></section>`;
 }
 
+/* ---------- edytor bazy utworów ---------- */
+// Zmiany trzymamy w localStorage jako nakładkę na songs.js: poprawione, usunięte i dodane utwory.
+const TAGS = [['l', 'Polski'], ['p', 'Pop'], ['r', 'Rock'], ['h', 'Hip-hop/rap'], ['f', 'Filmowa'], ['d', 'Disco polo']];
+const ed = { open: false, q: '', only: '', limit: 60 };
+const maxYear = () => new Date().getFullYear() + 1;
+function edSave(){ store.set(EDK, edits); rebuildSongs(); }
+function edForm(s){
+  const isNew = !s;
+  s = s || { id: '', a: '', t: '', y: '', tags: '' };
+  const o = ORIG_BY_ID.get(s.id), changed = !!edits.mod[s.id];
+  modal(`<h2>${isNew ? 'Dodaj utwór' : 'Edytuj utwór'}</h2>
+    <form id="edform" data-id="${esc(s.id)}" class="edform">
+      <label>Wykonawca<input type="text" id="ed-a" value="${esc(s.a)}" required maxlength="120" autocomplete="off"></label>
+      <label>Tytuł<input type="text" id="ed-t" value="${esc(s.t)}" required maxlength="160" autocomplete="off"></label>
+      <label>Rok pierwszego wydania<input type="number" id="ed-y" value="${esc(s.y)}" required min="1900" max="${maxYear()}" inputmode="numeric"></label>
+      <div class="edtags">${TAGS.map(([k, n]) => `<label class="chk"><input type="checkbox" data-tag="${k}" ${s.tags.includes(k) ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+      ${changed && o ? `<p class="muted" style="font-size:14px;margin:0">Oryginał w bazie: ${esc(o.a)} – ${esc(o.t)} (${o.y})</p>` : ''}
+      <p class="muted" style="font-size:13px;margin:0">Rok to rok pierwszego wydania nagrania, a nie reedycji czy remasteru.</p>
+      <div class="actions">
+        <button class="btn g" type="submit">Zapisz</button>
+        ${!isNew ? '<button class="btn" type="button" data-ed="del">Usuń z gry</button>' : ''}
+        ${changed ? '<button class="btn" type="button" data-ed="restore">Przywróć oryginał</button>' : ''}
+        <button class="btn ghost" type="button" data-a="close">Anuluj</button>
+      </div>
+    </form>`);
+  $('#ed-' + (isNew ? 'a' : 'y')).focus();
+}
+function edSubmit(form){
+  const id = form.dataset.id;
+  const a = $('#ed-a').value.replace(/[|`]/g, '').trim(), t = $('#ed-t').value.replace(/[|`]/g, '').trim(), y = parseInt($('#ed-y').value, 10);
+  const tags = [...form.querySelectorAll('[data-tag]')].filter(x => x.checked).map(x => x.dataset.tag).join('');
+  if (!a || !t){ toast('Wpisz wykonawcę i tytuł'); return; }
+  if (!(y >= 1900 && y <= maxYear())){ toast(`Rok musi być między 1900 a ${maxYear()}`); return; }
+  const dup = SONGS.find(x => x.id !== id && base(x.a) === base(a) && base(x.t) === base(t));
+  if (dup){ toast(`Ten utwór już jest w bazie (${dup.y})`); return; }
+  if (!id){
+    edits.add.push({ id: 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), a, t, y, tags });
+  } else if (id.startsWith('u-')){
+    const x = edits.add.find(x => x.id === id); Object.assign(x, { a, t, y, tags });
+  } else {
+    const o = ORIG_BY_ID.get(id);
+    if (o && o.a === a && o.t === t && o.y === y && o.tags === tags) delete edits.mod[id];
+    else edits.mod[id] = { a, t, y, tags };
+  }
+  if (id && (cache[id])){ delete cache[id]; store.set(CACHE, cache); }
+  edSave(); syncCards(id);
+  closeModal(); toast(id ? 'Zapisano zmiany' : 'Dodano utwór'); render();
+}
+// karty już leżące na osiach czasu też dostają poprawiony rok/tytuł
+function syncCards(id){
+  if (!state || !state.players || net.role === 'client') return;
+  const x = SONGS.find(s => s.id === id); if (!x) return;
+  state.players.forEach(p => p.cards.forEach(c => { if (c.id === id){ c.a = x.a; c.t = x.t; c.y = x.y; } }));
+  const ts = state.turn && state.turn.song;
+  if (ts && ts.id === id){ ts.a = x.a; ts.t = x.t; ts.y = x.y; }
+  save();
+}
+function rebuildSongs(){
+  const list = [];
+  ORIG.forEach(o => {
+    if (edits.del.includes(o.id)) return;
+    const m = edits.mod[o.id];
+    list.push(m ? mkSong(m.a, m.t, m.y, m.tags, o.id) : o);
+  });
+  edits.add.forEach(x => list.push(mkSong(x.a, x.t, x.y, x.tags, x.id)));
+  SONGS.length = 0; SONGS.push(...list);
+}
+function songsJs(){
+  return '/* Baza utworów: "Wykonawca|Tytuł|Rok pierwszego wydania|tagi"\n   Tagi: l = polski, p = pop, r = rock, h = hip-hop/rap, f = muzyka filmowa, d = disco polo */\nwindow.SONGS_RAW = `\n' +
+    SONGS.map(s => `${s.a}|${s.t}|${s.y}|${s.tags}`).join('\n') + '\n`;\n';
+}
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const nEdits = () => Object.keys(edits.mod).length + edits.del.length + edits.add.length;
+function renderEditor(){
+  $('#topr').innerHTML = `<button class="btn sm ghost" data-ed="back">Wróć</button>`;
+  const q = base(ed.q.trim());
+  let list = SONGS;
+  if (ed.only === 'mod') list = list.filter(s => edits.mod[s.id] || s.id.startsWith('u-'));
+  if (q) list = list.filter(s => base(`${s.a} ${s.t} ${s.y}`).includes(q));
+  list = list.slice().sort((x, y) => x.a.localeCompare(y.a, 'pl') || x.y - y.y);
+  const shown = list.slice(0, ed.limit);
+  const deleted = ed.only === 'mod' ? edits.del.map(id => ORIG_BY_ID.get(id)).filter(Boolean) : [];
+  const row = s => `<li><button class="edrow" data-ed="edit" data-id="${esc(s.id)}"><b class="yr">${s.y}</b><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><span class="tg">${TAGS.filter(([k]) => s.tags.includes(k)).map(([, n]) => n).join(' · ')}${s.id.startsWith('u-') ? ' <em>dodany</em>' : edits.mod[s.id] ? ' <em>zmieniony</em>' : ''}</span></button></li>`;
+  app.innerHTML = `<section class="panel editor">
+    <div class="edhead"><div><h1>Baza utworów</h1><p class="muted">${SONGS.length} utworów${nEdits() ? ` · ${nEdits()} twoich zmian` : ''}. Kliknij utwór, żeby poprawić rok, tytuł, wykonawcę albo kategorie.</p></div>
+      <button class="btn g" data-ed="add">+ Dodaj utwór</button></div>
+    <div class="row edtools">
+      <input type="search" id="edq" placeholder="Szukaj: wykonawca, tytuł albo rok" value="${esc(ed.q)}" autocomplete="off" aria-label="Szukaj utworu">
+      <div class="seg"><button data-ed="only" data-v="" class="${ed.only ? '' : 'on'}">Wszystkie</button><button data-ed="only" data-v="mod" class="${ed.only ? 'on' : ''}">Moje zmiany</button></div>
+    </div>
+    <ul class="edlist">${shown.map(row).join('') || '<li class="muted" style="padding:12px">Nic nie znaleziono.</li>'}</ul>
+    ${list.length > shown.length ? `<div class="actions"><button class="btn" data-ed="more">Pokaż więcej (${list.length - shown.length})</button></div>` : ''}
+    ${deleted.length ? `<h3>Usunięte z gry</h3><ul class="edlist">${deleted.map(s => `<li><button class="edrow" data-ed="undel" data-id="${esc(s.id)}"><b class="yr">${s.y}</b><span><b>${esc(s.t)}</b><small>${esc(s.a)}</small></span><span class="tg">przywróć</span></button></li>`).join('')}</ul>` : ''}
+    <details class="edmore"><summary>Zapisywanie i przenoszenie zmian</summary>
+      <p class="muted">Zmiany są zapisane w tej przeglądarce i działają w każdej grze prowadzonej z tego urządzenia, także w grze na kilku telefonach. Możesz je przenieść na inne urządzenie albo wgrać całą bazę na GitHub, żeby zmiany miał każdy.</p>
+      <div class="row">
+        <button class="btn sm" data-ed="exp">Pobierz moje zmiany</button>
+        <label class="btn sm">Wczytaj zmiany z pliku<input type="file" id="edimp" accept=".json,application/json" hidden></label>
+        <button class="btn sm" data-ed="js">Pobierz całą bazę (songs.js)</button>
+        ${nEdits() ? '<button class="btn sm ghost" data-ed="reset">Cofnij wszystkie zmiany</button>' : ''}
+      </div>
+    </details>
+  </section>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ed]'); if (!b) return;
+  const v = b.dataset.ed, id = b.dataset.id;
+  if (v === 'open'){ ed.open = true; ed.limit = 60; render(); scrollTo(0, 0); }
+  else if (v === 'back'){ ed.open = false; render(); }
+  else if (v === 'add') edForm(null);
+  else if (v === 'edit') edForm(SONGS.find(s => s.id === id));
+  else if (v === 'fix'){ const s = SONGS.find(x => x.id === id); if (s) edForm(s); }
+  else if (v === 'more'){ ed.limit += 100; render(); }
+  else if (v === 'only'){ ed.only = b.dataset.v; ed.limit = 60; render(); }
+  else if (v === 'del'){
+    const fid = $('#edform').dataset.id, s = SONGS.find(x => x.id === fid);
+    if (!confirm(`Usunąć z gry: ${s.a} – ${s.t}?`)) return;
+    if (fid.startsWith('u-')) edits.add = edits.add.filter(x => x.id !== fid);
+    else { delete edits.mod[fid]; edits.del.push(fid); }
+    edSave(); closeModal(); toast('Utwór nie będzie losowany'); render();
+  }
+  else if (v === 'restore'){ const fid = $('#edform').dataset.id; delete edits.mod[fid]; delete cache[fid]; store.set(CACHE, cache); edSave(); syncCards(fid); closeModal(); toast('Przywrócono oryginał'); render(); }
+  else if (v === 'undel'){ edits.del = edits.del.filter(x => x !== id); edSave(); toast('Utwór wrócił do gry'); render(); }
+  else if (v === 'exp') download('hitster-pl-zmiany.json', JSON.stringify(edits, null, 1), 'application/json');
+  else if (v === 'js') download('songs.js', songsJs(), 'text/javascript');
+  else if (v === 'reset'){ if (!confirm('Cofnąć wszystkie twoje zmiany w bazie?')) return; edits = { mod: {}, del: [], add: [] }; edSave(); toast('Przywrócono oryginalną bazę'); render(); }
+});
+document.addEventListener('submit', e => { if (e.target.id === 'edform'){ e.preventDefault(); edSubmit(e.target); } });
+document.addEventListener('input', e => {
+  if (e.target.id === 'edq'){ ed.q = e.target.value; ed.limit = 60; const pos = e.target.selectionStart; renderEditor(); const el = $('#edq'); el.focus(); try { el.setSelectionRange(pos, pos); } catch {} }
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'edimp' || !e.target.files[0]) return;
+  e.target.files[0].text().then(txt => {
+    const d = JSON.parse(txt);
+    if (!d || typeof d.mod !== 'object' || !Array.isArray(d.del) || !Array.isArray(d.add)) throw 0;
+    Object.assign(edits.mod, d.mod);
+    d.del.forEach(x => { if (!edits.del.includes(x)) edits.del.push(x); });
+    d.add.forEach(x => { if (x && x.id && !edits.add.some(y => y.id === x.id)) edits.add.push(x); });
+    edSave(); toast('Wczytano zmiany'); render();
+  }).catch(() => toast('To nie jest plik ze zmianami bazy'));
+});
+
 /* ---------- start ---------- */
+rebuildSongs();
 function boot(data){
   const q = new URLSearchParams(location.search).get('room');
   const j = store.get(JOIN);

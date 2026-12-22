@@ -20,6 +20,12 @@ Na GitHub Pages gra działa prosto z gałęzi `main` (katalog główny).
 
 Ruchy graczy przesyła darmowy publiczny serwer wiadomości (MQTT po WebSocket: EMQX, a jeśli nie działa – HiveMQ lub Mosquitto). Telefony mogą być w dowolnej sieci, Wi-Fi albo dane komórkowe, i nie trzeba zakładać kont. Telefon nie dostaje tytułu, wykonawcy ani roku przed odkryciem karty. Po odświeżeniu strony gracz wraca do pokoju sam. Gospodarz klika „Wznów grę”, a pokój zachowuje ten sam kod.
 
+## Edytor bazy utworów
+
+Na stronie startowej kliknij „Edytuj bazę”. Możesz wyszukać utwór, poprawić rok, tytuł, wykonawcę i kategorie, dodać własne utwory albo usunąć utwór z gry. Po odkryciu karty jest też link „zły rok? popraw”.
+
+Zmiany są zapisane w przeglądarce urządzenia, które prowadzi grę. Można je pobrać jako plik i wczytać na innym urządzeniu. Żeby zmiany miał każdy, pobierz całą bazę („Pobierz całą bazę (songs.js)”) i podmień plik `songs.js` w repozytorium na GitHubie: Add file → Upload files.
+
 ## Wersja z własnym serwerem (opcjonalnie)
 Wymaga Node.js 16+: `npm start`, potem http://localhost:8080.
 Serwer pośredniczy w zapytaniach do iTunes – przydaje się, gdy sieć blokuje bezpośrednie połączenia.
